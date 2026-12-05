@@ -1,0 +1,50 @@
+# gameslate-timesplitters2
+
+A [GameSlate](https://www.npmjs.com/package/@gameslate/sdk) plugin for TimeSplitters 2: the native
+Win64 port inside *Homefront: The Revolution* (TS2 Redux, under Proton), read live by PE build id.
+The game's folder `plugin/timesplitters-2/` carries its `README.md` with YAML frontmatter validated
+against `GameSupportSchema`.
+
+```bash
+yarn install
+yarn run check   # typecheck, tests (in the core's own sandbox), build, validate, support
+```
+
+Built against `@gameslate/sdk` ^0.3.17.
+
+## Support Matrix
+
+<!-- gameslate:support-table:start -->
+
+| Game | Builds | Map & Layers | Camera | Live on Map | Pins & Wayfind | Inventory & Missions | Ref & AI |
+|---|---|---|---|---|---|---|---|
+| [TimeSplitters 2](plugin/timesplitters-2/README.md) | `8a9aa6d9…` (live) | 2D surfaces · multi-floor | pan/zoom, 2D rotate | player (heading+room), enemies (dots), NPCs (dots) | exits, items, objectives, notes | items (partial)+gear; missions (main) | chips, hints, wayfind UI |
+
+<!-- gameslate:support-table:end -->
+
+## Map Data and Registry
+
+The Story maps are built on the player's PC, never committed: the asset extractor
+(`plugin/assets.ts`, run by the cog's build button or `gameslate extract-assets timesplitters-2`)
+reads the player's own Story level paks (P8CK `l_<level>_ST.pak`, which Homefront keeps encrypted
+inside `gamehf2/lsao_cached.pak`) and writes, into local-assets:
+
+- `maps/<floor>.svg`: schematic floor outlines per portal section, traced from each level's `.xbr`
+  geometry and bounded by its pathing nodes;
+- `manifest.json`: per Story mission, its floors' rooms, affine, calibration points and pins,
+  merged over the committed registry entry. The pins' positions come from the player's
+  `TimeSplitters2.exe` (TS2 Redux build `8a9aa6d9…`, in Homefront's `Bin64`): each committed pin
+  names the setup entries it stands on, never a position.
+
+Only players who have extracted the Story paks from `lsao_cached.pak` get a map (the map is
+`partial`; see the game's README).
+
+`plugin/registry/games/timesplitters-2/` is committed and holds only what we produced: location
+names, objective ids with their difficulty rules (labelled "Objective 1…", since the labels are
+the game's text), item names, chips (`tools/data/`) and our hint prose (`tools/data/hints.ts`).
+`yarn registry:build` rewrites it; `tools/registry-data.test.ts` fails if it drifts.
+
+`plugin/timesplitters-2/assets.paks.test.ts` runs the extractor over real paks and the exe when
+`TS2_PAKS_DIR` and `TS2_EXE` are set (in the environment or `.env.local`, see
+`.env.local.example`), and `map/pins.exe.test.ts` reads the pins from the exe when `TS2_EXE` is;
+both skip otherwise.

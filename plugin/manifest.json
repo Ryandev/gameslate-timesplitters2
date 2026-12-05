@@ -1,0 +1,23 @@
+{
+  "id": "timesplitters-2",
+  "name": "TimeSplitters 2",
+  "version": "0.1.0",
+  "sdkApi": 3,
+  "games": [
+    {
+      "id": "timesplitters-2",
+      "title": "TimeSplitters 2",
+      "inputs": [
+        {
+          "label": "Your TS2 Story level paks (l_<level>_ST.pak) and TimeSplitters2.exe (in Bin64)",
+          "folders": [
+            "~/.local/share/Steam/steamapps/common/Homefront_The_Revolution"
+          ],
+          "subfolders": [
+            "Bin64"
+          ]
+        }
+      ]
+    }
+  ]
+}

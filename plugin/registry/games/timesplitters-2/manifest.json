@@ -1,0 +1,688 @@
+{
+  "schemaVersion": 1,
+  "gameId": "timesplitters-2",
+  "requiresStateSchema": 1,
+  "title": "TimeSplitters 2",
+  "capabilities": [
+    "location",
+    "map_2d",
+    "objectives",
+    "inventory",
+    "stats",
+    "chat_chips"
+  ],
+  "difficulties": {
+    "easy": {
+      "label": "Easy",
+      "rank": -1
+    },
+    "normal": {
+      "label": "Normal",
+      "rank": 0
+    },
+    "hard": {
+      "label": "Hard",
+      "rank": 2
+    }
+  },
+  "chips": [
+    {
+      "id": "next_obj",
+      "label": "Next objective?",
+      "prompt": "What should I focus on next for my current incomplete objectives without spoiling later missions?"
+    },
+    {
+      "id": "where_portal",
+      "label": "Time Crystal & Portal?",
+      "prompt": "How do I reach the Time Crystal and escape portal from my current floor and progress?"
+    },
+    {
+      "id": "secondary_objs",
+      "label": "Bonus / Secondary?",
+      "prompt": "Are there any subtle secondary objectives (like cabinets, cameras, or civilians) I should watch out for right here?"
+    },
+    {
+      "id": "boss_tips",
+      "label": "Combat / Boss tip?",
+      "prompt": "Give me a spoiler-safe weapon or cover tip for the threats in this stage."
+    }
+  ],
+  "locations": {
+    "siberia": {
+      "name": "Oblask Dam, Siberia",
+      "act": "1990 \u00b7 Mission 1",
+      "objectives": [
+        {
+          "id": "obj_0",
+          "label": "Objective 1"
+        },
+        {
+          "id": "obj_1",
+          "label": "Objective 2"
+        },
+        {
+          "id": "obj_2",
+          "label": "Objective 3"
+        },
+        {
+          "id": "obj_3",
+          "label": "Objective 4",
+          "minDifficulty": "normal"
+        },
+        {
+          "id": "obj_4",
+          "label": "Objective 5",
+          "minDifficulty": "normal"
+        },
+        {
+          "id": "obj_5",
+          "label": "Objective 6",
+          "minDifficulty": "normal"
+        },
+        {
+          "id": "obj_6",
+          "label": "Objective 7"
+        },
+        {
+          "id": "obj_7",
+          "label": "Objective 8",
+          "minDifficulty": "normal"
+        },
+        {
+          "id": "obj_8",
+          "label": "Objective 9"
+        },
+        {
+          "id": "obj_9",
+          "label": "Objective 10"
+        }
+      ]
+    },
+    "chicago": {
+      "name": "Downtown Chicago",
+      "act": "1932 \u00b7 Mission 2",
+      "objectives": [
+        {
+          "id": "obj_0",
+          "label": "Objective 1"
+        },
+        {
+          "id": "obj_1",
+          "label": "Objective 2"
+        },
+        {
+          "id": "obj_2",
+          "label": "Objective 3"
+        },
+        {
+          "id": "obj_3",
+          "label": "Objective 4"
+        },
+        {
+          "id": "obj_4",
+          "label": "Objective 5"
+        },
+        {
+          "id": "obj_5",
+          "label": "Objective 6",
+          "difficulties": []
+        },
+        {
+          "id": "obj_6",
+          "label": "Objective 7"
+        },
+        {
+          "id": "obj_7",
+          "label": "Objective 8"
+        },
+        {
+          "id": "obj_8",
+          "label": "Objective 9"
+        },
+        {
+          "id": "obj_9",
+          "label": "Objective 10",
+          "minDifficulty": "normal"
+        },
+        {
+          "id": "obj_10",
+          "label": "Objective 11"
+        }
+      ]
+    },
+    "notre_dame": {
+      "name": "Notre Dame Cathedral",
+      "act": "1895 \u00b7 Mission 3",
+      "objectives": [
+        {
+          "id": "obj_0",
+          "label": "Objective 1"
+        },
+        {
+          "id": "obj_1",
+          "label": "Objective 2"
+        },
+        {
+          "id": "obj_2",
+          "label": "Objective 3"
+        },
+        {
+          "id": "obj_3",
+          "label": "Objective 4"
+        },
+        {
+          "id": "obj_4",
+          "label": "Objective 5"
+        },
+        {
+          "id": "obj_5",
+          "label": "Objective 6"
+        },
+        {
+          "id": "obj_6",
+          "label": "Objective 7"
+        }
+      ]
+    },
+    "planet_x": {
+      "name": "Return to Planet X",
+      "act": "2280 \u00b7 Mission 4",
+      "objectives": [
+        {
+          "id": "obj_0",
+          "label": "Objective 1"
+        },
+        {
+          "id": "obj_1",
+          "label": "Objective 2",
+          "minDifficulty": "normal"
+        },
+        {
+          "id": "obj_2",
+          "label": "Objective 3",
+          "minDifficulty": "normal"
+        },
+        {
+          "id": "obj_3",
+          "label": "Objective 4"
+        },
+        {
+          "id": "obj_4",
+          "label": "Objective 5"
+        },
+        {
+          "id": "obj_5",
+          "label": "Objective 6"
+        },
+        {
+          "id": "obj_6",
+          "label": "Objective 7"
+        }
+      ]
+    },
+    "neotokyo": {
+      "name": "NeoTokyo",
+      "act": "2019 \u00b7 Mission 5",
+      "objectives": [
+        {
+          "id": "obj_0",
+          "label": "Objective 1"
+        },
+        {
+          "id": "obj_1",
+          "label": "Objective 2"
+        },
+        {
+          "id": "obj_2",
+          "label": "Objective 3",
+          "minDifficulty": "normal"
+        },
+        {
+          "id": "obj_3",
+          "label": "Objective 4",
+          "minDifficulty": "normal"
+        },
+        {
+          "id": "obj_4",
+          "label": "Objective 5"
+        },
+        {
+          "id": "obj_5",
+          "label": "Objective 6",
+          "difficulties": [
+            "easy"
+          ]
+        },
+        {
+          "id": "obj_6",
+          "label": "Objective 7"
+        },
+        {
+          "id": "obj_7",
+          "label": "Objective 8"
+        },
+        {
+          "id": "obj_8",
+          "label": "Objective 9",
+          "minDifficulty": "normal"
+        }
+      ]
+    },
+    "wild_west": {
+      "name": "Wild West",
+      "act": "1853 \u00b7 Mission 6",
+      "objectives": [
+        {
+          "id": "obj_0",
+          "label": "Objective 1"
+        },
+        {
+          "id": "obj_1",
+          "label": "Objective 2"
+        },
+        {
+          "id": "obj_2",
+          "label": "Objective 3"
+        },
+        {
+          "id": "obj_3",
+          "label": "Objective 4"
+        },
+        {
+          "id": "obj_4",
+          "label": "Objective 5",
+          "difficulties": []
+        },
+        {
+          "id": "obj_5",
+          "label": "Objective 6"
+        },
+        {
+          "id": "obj_6",
+          "label": "Objective 7"
+        }
+      ]
+    },
+    "atom_smasher": {
+      "name": "AtomSmasher",
+      "act": "1972 \u00b7 Mission 7",
+      "objectives": [
+        {
+          "id": "obj_0",
+          "label": "Objective 1"
+        },
+        {
+          "id": "obj_1",
+          "label": "Objective 2"
+        },
+        {
+          "id": "obj_2",
+          "label": "Objective 3"
+        },
+        {
+          "id": "obj_3",
+          "label": "Objective 4"
+        },
+        {
+          "id": "obj_4",
+          "label": "Objective 5"
+        },
+        {
+          "id": "obj_5",
+          "label": "Objective 6"
+        }
+      ]
+    },
+    "aztec_ruins": {
+      "name": "Aztec Ruins",
+      "act": "1920 \u00b7 Mission 8",
+      "objectives": [
+        {
+          "id": "obj_0",
+          "label": "Objective 1"
+        },
+        {
+          "id": "obj_1",
+          "label": "Objective 2"
+        },
+        {
+          "id": "obj_2",
+          "label": "Objective 3"
+        },
+        {
+          "id": "obj_3",
+          "label": "Objective 4"
+        }
+      ]
+    },
+    "robot_factory": {
+      "name": "Robot Factory",
+      "act": "2315 \u00b7 Mission 9",
+      "objectives": [
+        {
+          "id": "obj_0",
+          "label": "Objective 1"
+        },
+        {
+          "id": "obj_1",
+          "label": "Objective 2"
+        },
+        {
+          "id": "obj_2",
+          "label": "Objective 3"
+        },
+        {
+          "id": "obj_3",
+          "label": "Objective 4"
+        },
+        {
+          "id": "obj_4",
+          "label": "Objective 5"
+        },
+        {
+          "id": "obj_5",
+          "label": "Objective 6"
+        },
+        {
+          "id": "obj_6",
+          "label": "Objective 7"
+        }
+      ]
+    },
+    "space_station": {
+      "name": "Space Station",
+      "act": "2401 \u00b7 Mission 10",
+      "objectives": [
+        {
+          "id": "obj_0",
+          "label": "Objective 1"
+        },
+        {
+          "id": "obj_1",
+          "label": "Objective 2"
+        },
+        {
+          "id": "obj_2",
+          "label": "Objective 3"
+        },
+        {
+          "id": "obj_3",
+          "label": "Objective 4"
+        }
+      ]
+    },
+    "compound": {
+      "name": "Compound",
+      "act": "Arcade & Challenge",
+      "objectives": []
+    },
+    "streets": {
+      "name": "Streets",
+      "act": "Arcade & Challenge",
+      "objectives": []
+    },
+    "site": {
+      "name": "Site",
+      "act": "Arcade & Challenge",
+      "objectives": []
+    },
+    "chinese": {
+      "name": "Chinese Restaurant",
+      "act": "Arcade & Challenge",
+      "objectives": []
+    },
+    "aztec_arcade": {
+      "name": "Aztec",
+      "act": "Arcade & Challenge",
+      "objectives": []
+    },
+    "hangar": {
+      "name": "Hangar",
+      "act": "Arcade & Challenge",
+      "objectives": []
+    },
+    "ice_station": {
+      "name": "Ice Station",
+      "act": "Arcade & Challenge",
+      "objectives": []
+    },
+    "mexican_mission": {
+      "name": "Mexican Mission",
+      "act": "Arcade & Challenge",
+      "objectives": []
+    },
+    "nightclub": {
+      "name": "Nightclub",
+      "act": "Arcade & Challenge",
+      "objectives": []
+    },
+    "hospital": {
+      "name": "Hospital",
+      "act": "Arcade & Challenge",
+      "objectives": []
+    },
+    "scrapyard": {
+      "name": "Scrapyard",
+      "act": "Arcade & Challenge",
+      "objectives": []
+    },
+    "circus": {
+      "name": "Circus",
+      "act": "Arcade & Challenge",
+      "objectives": []
+    },
+    "ufopia": {
+      "name": "Ufopia",
+      "act": "Arcade & Challenge",
+      "objectives": []
+    },
+    "training_ground": {
+      "name": "Training Ground",
+      "act": "Arcade & Challenge",
+      "objectives": []
+    },
+    "chasm": {
+      "name": "Chasm",
+      "act": "Arcade & Challenge",
+      "objectives": []
+    },
+    "robot_factory_arcade": {
+      "name": "Robot Factory (Arcade)",
+      "act": "Arcade & Challenge",
+      "objectives": []
+    },
+    "scrapyard_arcade": {
+      "name": "Scrapyard (Challenge)",
+      "act": "Arcade & Challenge",
+      "objectives": []
+    },
+    "tileset_map": {
+      "name": "MapMaker Custom Map",
+      "act": "MapMaker",
+      "objectives": []
+    },
+    "main_menu": {
+      "name": "TimeSplitters 2 Main Menu",
+      "act": "Frontend",
+      "objectives": []
+    },
+    "mapmaker": {
+      "name": "MapMaker Editor",
+      "act": "Frontend",
+      "objectives": []
+    },
+    "loading_screen": {
+      "name": "Temporal Portal Transit",
+      "act": "System",
+      "objectives": []
+    },
+    "credits": {
+      "name": "End Credits",
+      "act": "Frontend",
+      "objectives": []
+    },
+    "intro_cutscene": {
+      "name": "Space Station Prologue",
+      "act": "Cutscene",
+      "objectives": []
+    }
+  },
+  "items": {
+    "unarmed": {
+      "name": "Unarmed",
+      "category": "Melee"
+    },
+    "silenced_pistol": {
+      "name": "Silenced Pistol",
+      "category": "Handgun"
+    },
+    "silenced_pistol_dual": {
+      "name": "Silenced Pistol \u00d72",
+      "category": "Handgun"
+    },
+    "silenced_luger": {
+      "name": "Silenced Luger",
+      "category": "Handgun"
+    },
+    "silenced_luger_dual": {
+      "name": "Silenced Luger \u00d72",
+      "category": "Handgun"
+    },
+    "luger_pistol": {
+      "name": "Luger Pistol",
+      "category": "Handgun"
+    },
+    "luger_pistol_dual": {
+      "name": "Luger Pistol \u00d72",
+      "category": "Handgun"
+    },
+    "garrett_revolver": {
+      "name": "Garrett Revolver",
+      "category": "Handgun"
+    },
+    "garrett_revolver_dual": {
+      "name": "Garrett Revolver \u00d72",
+      "category": "Handgun"
+    },
+    "tactical_12_gauge": {
+      "name": "Tactical 12-Gauge",
+      "category": "Shotgun"
+    },
+    "minigun": {
+      "name": "Minigun",
+      "category": "Heavy"
+    },
+    "sniper_rifle": {
+      "name": "Sniper Rifle",
+      "category": "Rifle"
+    },
+    "vintage_rifle": {
+      "name": "Vintage Rifle",
+      "category": "Rifle"
+    },
+    "flamethrower": {
+      "name": "Flamethrower",
+      "category": "Special"
+    },
+    "fire_extinguisher": {
+      "name": "Fire Extinguisher",
+      "category": "Gadget"
+    },
+    "soviet_s47": {
+      "name": "Soviet S47",
+      "category": "Assault"
+    },
+    "soviet_s47_dual": {
+      "name": "Soviet S47 \u00d72",
+      "category": "Assault"
+    },
+    "electrotool": {
+      "name": "ElectroTool",
+      "category": "Gadget"
+    },
+    "scifi_handgun": {
+      "name": "Sci-Fi Handgun",
+      "category": "Energy"
+    },
+    "rocket_launcher": {
+      "name": "Rocket Launcher",
+      "category": "Explosive"
+    },
+    "homing_launcher": {
+      "name": "Homing Launcher",
+      "category": "Explosive"
+    },
+    "lasergun": {
+      "name": "Lasergun",
+      "category": "Energy"
+    },
+    "plasma_autorifle": {
+      "name": "Plasma Autorifle",
+      "category": "Energy"
+    },
+    "grenade_launcher": {
+      "name": "Grenade Launcher",
+      "category": "Explosive"
+    },
+    "proximity_mine": {
+      "name": "Proximity Mine",
+      "category": "Explosive"
+    },
+    "remote_mine": {
+      "name": "Remote Mine",
+      "category": "Explosive"
+    },
+    "timed_mine": {
+      "name": "Timed Mine",
+      "category": "Explosive"
+    },
+    "tnt": {
+      "name": "TNT Stick",
+      "category": "Explosive"
+    },
+    "tommy_gun": {
+      "name": "Tommy Gun",
+      "category": "SMG"
+    },
+    "tommy_gun_dual": {
+      "name": "Tommy Gun \u00d72",
+      "category": "SMG"
+    },
+    "sbp90_machinegun": {
+      "name": "SBP90 Machinegun",
+      "category": "SMG"
+    },
+    "sbp90_machinegun_dual": {
+      "name": "SBP90 Machinegun \u00d72",
+      "category": "SMG"
+    },
+    "shotgun": {
+      "name": "Double-Barrel Shotgun",
+      "category": "Shotgun"
+    },
+    "shotgun_dual": {
+      "name": "Double-Barrel Shotgun \u00d72",
+      "category": "Shotgun"
+    },
+    "brick": {
+      "name": "Brick",
+      "category": "Thrown"
+    },
+    "digital_camera": {
+      "name": "Digital Camera",
+      "category": "Gadget"
+    },
+    "temporal_uplink": {
+      "name": "Temporal Uplink",
+      "category": "Gadget"
+    },
+    "crossbow": {
+      "name": "Crossbow",
+      "category": "Special"
+    },
+    "gun_powder": {
+      "name": "Gunpowder Keg",
+      "category": "Gadget"
+    }
+  }
+}

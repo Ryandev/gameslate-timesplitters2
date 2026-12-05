@@ -1,0 +1,128 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import {
+    AssetOutputSchema,
+    GameManifestSchema,
+    HintGraphSchema,
+    mergeLocalManifest,
+    selectMapLayer,
+    signedTriangleArea2D,
+    worldToMapPoint,
+} from '@gameslate/sdk';
+import type { AssetOutput, LocalManifest, MapLayer, MapLandmark } from '@gameslate/sdk';
+import { describe, expect, it } from 'vitest';
+import { findLocalEnv } from '../../tools/local-env.mjs';
+import { ts2Extractor } from './assets.js';
+import { bytesInput } from './fixtures/files.js';
+import { STORY_MISSIONS } from './stages.js';
+
+/*
+ * The extractor over the player's own Story paks and exe (TS2_PAKS_DIR and TS2_EXE, in the
+ * environment or .env.local): every mission builds, and the maps merged over the committed
+ * registry entry line up. Skipped where they aren't available, since nothing derived from them is
+ * committed.
+ */
+const PAKS_DIR = findLocalEnv('TS2_PAKS_DIR');
+const EXE = findLocalEnv('TS2_EXE');
+const REGISTRY_DIR = path.resolve(__dirname, '../registry/games/timesplitters-2');
+const LOCAL_BASE = '/local-assets/timesplitters-2';
+
+function buildAll(dir: string, exe: string): { outputs: AssetOutput[]; local: LocalManifest } {
+    const inputs = [
+        ...fs.readdirSync(dir).map(n => bytesInput(n, new Uint8Array(fs.readFileSync(path.join(dir, n))))),
+        bytesInput('Bin64/TimeSplitters2.exe', new Uint8Array(fs.readFileSync(exe))),
+    ];
+    const extractor = ts2Extractor();
+    const list = extractor.listAssets(inputs, 'folder');
+    expect(list.notes).toEqual([]);
+    const outputs = list.assets.flatMap(a => extractor.buildAsset(a.id, inputs));
+    const local: LocalManifest = { schemaVersion: 1, locations: {} };
+    for (const o of outputs) {
+        AssetOutputSchema.parse(o);
+        if (o.kind === 'location') local.locations[o.id] = o.location;
+    }
+    return { outputs, local };
+}
+
+const point = (lm: MapLandmark) => ({ x: lm.world[0], y: lm.world[1], z: lm.world[2], headingDeg: 0 });
+
+function expectCalibrated(layer: MapLayer, viewBox: readonly [number, number]): void {
+    const [vbW, vbH] = viewBox;
+    expect(layer.headingOffsetDeg).toBe(180);
+    expect(layer.headingSign).toBe(-1);
+    expect(layer.landmarks.length, `Landmarks <3 on ${layer.id}`).toBeGreaterThanOrEqual(3);
+    for (const lm of layer.landmarks) {
+        const p = worldToMapPoint(layer, point(lm));
+        expect(p.u).toBeGreaterThan(15);
+        expect(p.u).toBeLessThan(vbW - 15);
+        expect(p.v).toBeGreaterThan(15);
+        expect(p.v).toBeLessThan(vbH - 15);
+    }
+    const [l0, l1, l2] = [layer.landmarks[0]!, layer.landmarks[1]!, layer.landmarks[2]!];
+    const wArea = signedTriangleArea2D(
+        { x: l0.world[0], y: l0.world[2] },
+        { x: l1.world[0], y: l1.world[2] },
+        { x: l2.world[0], y: l2.world[2] },
+    );
+    const [uv0, uv1, uv2] = [l0, l1, l2].map(lm => worldToMapPoint(layer, point(lm)));
+    const sArea = signedTriangleArea2D(
+        { x: uv0!.u, y: uv0!.v },
+        { x: uv1!.u, y: uv1!.v },
+        { x: uv2!.u, y: uv2!.v },
+    );
+    expect(Math.abs(sArea), `Collinear landmarks on ${layer.id}`).toBeGreaterThan(200);
+    expect(Math.sign(sArea), `Mirrored orientation on ${layer.id}`).toBe(Math.sign(wArea));
+}
+
+describe.skipIf(!PAKS_DIR || !EXE)(
+    'TimeSplitters 2 maps from the Story paks and exe (needs TS2_PAKS_DIR and TS2_EXE)',
+    () => {
+    it('builds all 10 Story missions into multi-floor maps merged over the registry', () => {
+        const { outputs, local } = buildAll(PAKS_DIR ?? '', EXE ?? '');
+        const committed = GameManifestSchema.parse(
+            JSON.parse(fs.readFileSync(path.join(REGISTRY_DIR, 'manifest.json'), 'utf8')),
+        );
+        const manifest = GameManifestSchema.parse(mergeLocalManifest(committed, local, LOCAL_BASE));
+        const floorplans = new Set(
+            outputs.filter(o => o.kind === 'floorplan').map(o => `${LOCAL_BASE}/maps/${o.id}.svg`),
+        );
+
+        const mapped = Object.entries(manifest.locations).filter(([, l]) => Boolean(l.map));
+        expect(mapped.map(([id]) => id).sort()).toEqual(STORY_MISSIONS.map(m => m.locationId).sort());
+        for (const [locId, loc] of mapped) {
+            /* the merge keeps the registry's objectives: the paks hold no objective text */
+            expect(loc.objectives).toEqual(committed.locations[locId]?.objectives);
+            for (const layer of loc.map!.layers) {
+                expect(floorplans.has(layer.svg), `Missing ${layer.svg}`).toBe(true);
+                expectCalibrated(layer, loc.map!.viewBox);
+            }
+            const nonCalib = loc.map!.layers.flatMap(l =>
+                l.landmarks.filter(lm => lm.kind !== 'calibration'),
+            );
+            expect(nonCalib.length, `Expected real objective/exit pins on TS2:${locId}`).toBeGreaterThanOrEqual(3);
+            expect(nonCalib.some(lm => lm.kind === 'objective' && Boolean(lm.requiresObjective))).toBe(true);
+        }
+
+        // Multi-floor room-first switching on 1990 Siberia (Dam Crest vs Underground Bio-Lab)
+        const sibMap = manifest.locations.siberia!.map!;
+        const upperRoom = sibMap.layers.find(l => l.id === 'siberia-upper')!.rooms[0];
+        const lowerRoom = sibMap.layers.find(l => l.id === 'siberia-lower')!.rooms[0];
+        expect(
+            selectMapLayer(sibMap, { x: 80, y: 35, z: 0, headingDeg: 0, roomId: upperRoom }, null, 1000)
+                .layerId,
+        ).toBe('siberia-upper');
+        expect(
+            selectMapLayer(sibMap, { x: 20, y: -25, z: 10, headingDeg: 0, roomId: lowerRoom }, null, 2000)
+                .layerId,
+        ).toBe('siberia-lower');
+
+        // 100% mapped-location hint coverage
+        const hints = HintGraphSchema.parse(
+            JSON.parse(fs.readFileSync(path.join(REGISTRY_DIR, 'hints.json'), 'utf8')),
+        );
+        const coveredLocs = new Set(hints.hints.flatMap(h => h.locationIds));
+        for (const [lid] of mapped) {
+            expect(coveredLocs.has(lid), `Mapped TS2 location ${lid} has 0 hints`).toBe(true);
+        }
+    });
+});

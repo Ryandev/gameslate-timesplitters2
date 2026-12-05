@@ -1,0 +1,190 @@
+import { AssetOutputSchema, LocationMetaSchema } from '@gameslate/sdk';
+import type { AssetOutput, FloorplanDrawing, InputFile } from '@gameslate/sdk';
+import { describe, expect, it } from 'vitest';
+import { NO_EXE_NOTE, NO_PAKS_NOTE, ts2Extractor } from './assets.js';
+import { farLists, makeTs2Exe } from './fixtures/exe.js';
+import { bytesInput, latin1, makePak } from './fixtures/files.js';
+import { makeLevelPak, makeXbr } from './fixtures/level.js';
+import type { Square } from './fixtures/level.js';
+import { STORY_MISSIONS } from './stages.js';
+
+const SIBERIA = 35;
+/*
+ * Siberia's floors by height (stages.ts): main -3..24 m, upper 24..90 m. Sections 1 and 2 are on
+ * the main floor, 3 on the upper one; 4 has no floor and 5 lies outside the pathing nodes, so
+ * neither is drawn and both join the floor nearest Y = 0.
+ */
+const SECTIONS: ReadonlyArray<Square | null> = [
+    { xz: [0, -10, 10, 10], y: 0 },
+    { xz: [20, 0, 30, 10], y: 1 },
+    { xz: [0, 20, 10, 30], y: 30 },
+    null,
+    { xz: [500, 500, 510, 510], y: 0 },
+];
+const NODES = [
+    [0, 0, -10],
+    [30, 30, 30],
+] as const;
+
+const siberiaPak = (name = 'l_35_ST.pak'): InputFile =>
+    bytesInput(name, makeLevelPak(SIBERIA, SECTIONS, NODES));
+
+/* The exe with Siberia's Comms Dish (props[19]) on the main floor and every other entry far away. */
+const ts2Exe = (name = 'Bin64/TimeSplitters2.exe', buildId?: string): InputFile =>
+    bytesInput(
+        name,
+        makeTs2Exe(
+            levelId => (levelId === SIBERIA ? farLists({ props: { 19: [4.3, 9, -8.8] } }) : farLists()),
+            buildId,
+        ),
+    );
+
+function locationOf(outputs: AssetOutput[]) {
+    const loc = outputs.find(o => o.kind === 'location');
+    if (loc?.kind !== 'location') throw new Error('no location output');
+    return loc;
+}
+
+function drawingOf(outputs: AssetOutput[], id: string): FloorplanDrawing {
+    const plan = outputs.find(o => o.kind === 'floorplan' && o.id === id);
+    if (plan?.kind !== 'floorplan') throw new Error(`no floorplan ${id}`);
+    return plan.drawing;
+}
+
+/* A path's corners as "u,v" strings, in drawing order. */
+const corners = (d: string): string[] => d.replace(/^M|Z$/g, '').split('L');
+
+describe('ts2Extractor.listAssets', () => {
+    it("offers each Story mission whose level is in a pak, and notes the ones it can't find", () => {
+        const list = ts2Extractor().listAssets(
+            [
+                siberiaPak(),
+                ts2Exe(),
+                bytesInput('readme.txt', latin1('P8CK but not a pak')),
+                bytesInput('lsao_cached.pak', latin1('PK\u0003\u0004encrypted')),
+            ],
+            'folder',
+        );
+        expect(list.assets).toEqual([{ id: 'siberia', label: 'Oblask Dam, Siberia map' }]);
+        expect(list.notes).toHaveLength(STORY_MISSIONS.length - 1);
+        expect(list.notes).toContain(
+            'Downtown Chicago: no pak holds level 20 (its Story pak is l_20_ST.pak).',
+        );
+    });
+
+    it('offers no map from a pak that has the geometry but not the pathing nodes', () => {
+        const xbrOnly = makePak([['bg/level35/level35.xbr', makeXbr(SECTIONS)]]);
+        const list = ts2Extractor().listAssets([bytesInput('l_35_ST.pak', xbrOnly)], 'files');
+        expect(list).toEqual({ assets: [], notes: [NO_PAKS_NOTE] });
+    });
+
+    it('asks for the exe when the paks are there but no exe of the TS2 Redux build is', () => {
+        const other = ts2Exe('Bin64/TimeSplitters2.exe', '00112233445566778899aabbccddeeff');
+        const notExe = bytesInput('TimeSplitters2.bin', makeTs2Exe(() => farLists()));
+        for (const inputs of [[siberiaPak()], [siberiaPak(), other], [siberiaPak(), notExe]]) {
+            expect(ts2Extractor().listAssets(inputs, 'folder')).toEqual({
+                assets: [],
+                notes: [NO_EXE_NOTE],
+            });
+        }
+        expect(ts2Extractor().listAssets([siberiaPak(), ts2Exe('game.EXE')], 'files').assets).toEqual(
+            [{ id: 'siberia', label: 'Oblask Dam, Siberia map' }],
+        );
+    });
+
+    it('says where the paks come from when none is among the files', () => {
+        expect(ts2Extractor().listAssets([], 'folder')).toEqual({
+            assets: [],
+            notes: [NO_PAKS_NOTE],
+        });
+    });
+
+    it('refuses two paks holding the same level, naming both', () => {
+        expect(() =>
+            ts2Extractor().listAssets([siberiaPak('a.pak'), siberiaPak('b.PAK')], 'files'),
+        ).toThrow('level 35 is in more than one pak (a.pak, b.PAK)');
+    });
+});
+
+describe('ts2Extractor.buildAsset', () => {
+    const outputs = ts2Extractor().buildAsset('siberia', [siberiaPak(), ts2Exe()]);
+
+    it('returns outputs the core accepts: one floorplan per floor and the location naming them', () => {
+        for (const o of outputs) expect(() => AssetOutputSchema.parse(o)).not.toThrow();
+        expect(outputs.map(o => `${o.kind}:${o.id}`)).toEqual([
+            'floorplan:siberia-upper',
+            'floorplan:siberia-main',
+            'location:siberia',
+        ]);
+        const { location } = locationOf(outputs);
+        expect(LocationMetaSchema.parse(location)).toEqual(location);
+        expect(location.map?.layers.map(l => l.svg)).toEqual([
+            'maps/siberia-upper.svg',
+            'maps/siberia-main.svg',
+        ]);
+    });
+
+    it('carries the mission name and no objectives, so the numbered registry ones stay', () => {
+        const { location } = locationOf(outputs);
+        expect(location.name).toBe('Oblask Dam, Siberia');
+        expect(location.act).toBe('1990 · Mission 1');
+        expect(location).not.toHaveProperty('objectives');
+    });
+
+    it('groups sections into floors by height; undrawn ones join the floor nearest Y = 0', () => {
+        const layers = locationOf(outputs).location.map?.layers ?? [];
+        expect(layers.map(l => [l.id, l.rooms, l.yRange])).toEqual([
+            ['siberia-upper', [3], [22, 92]],
+            ['siberia-main', [1, 2, 4, 5], [-5, 26]],
+        ]);
+    });
+
+    it("draws a floor's sections bright and the other floors' dimmed, in SVG pixels", () => {
+        /*
+         * The level spans x 0..30 and z -10..30 m, so 19.75 px/m centred in the 1000×950 view:
+         * u = 19.75·x + 203.75 and v = 19.75·z + 297.5, at 0.1 px, half to even as Python rounds.
+         */
+        const layer = locationOf(outputs).location.map?.layers[1];
+        expect(layer?.affine).toEqual([19.75, 0, 203.75, 0, 19.75, 297.5]);
+        const drawing = drawingOf(outputs, 'siberia-main');
+        const [, ghostFill, ghostStroke, floorFill, floorStroke] = drawing.layers;
+        expect(floorFill?.paths.map(p => new Set(corners(p)))).toEqual([
+            new Set(['203.8,100.0', '401.2,100.0', '401.2,495.0', '203.8,495.0']),
+            new Set(['598.8,297.5', '796.2,297.5', '796.2,495.0', '598.8,495.0']),
+        ]);
+        expect(floorStroke?.paths).toEqual(floorFill?.paths);
+        expect(ghostFill?.paths.map(p => new Set(corners(p)))).toEqual([
+            new Set(['203.8,692.5', '401.2,692.5', '401.2,890.0', '203.8,890.0']),
+        ]);
+        expect(ghostStroke?.paths).toEqual(ghostFill?.paths);
+    });
+
+    it('gives each floor three calibration points and the Story pins that fall on it', () => {
+        const layers = locationOf(outputs).location.map?.layers ?? [];
+        for (const layer of layers) {
+            expect(layer.landmarks.filter(l => l.kind === 'calibration')).toHaveLength(3);
+        }
+        const main = layers[1]?.landmarks.filter(l => l.kind !== 'calibration');
+        expect(main).toContainEqual({
+            id: 'dish_ant',
+            label: 'Comms Dish',
+            world: [4.3, 9, -8.8],
+            kind: 'objective',
+            requiresObjective: 'obj_0',
+            spoilerFree: false,
+        });
+        /* the other pins sit far outside the drawn level */
+        expect(main?.map(l => l.id)).toEqual(['dish_ant']);
+        expect(layers[0]?.landmarks.map(l => l.id)).not.toContain('dish_ant');
+    });
+
+    it("refuses a mission it doesn't know, or whose pak or exe isn't among the files", () => {
+        expect(() => ts2Extractor().buildAsset('compound', [siberiaPak(), ts2Exe()])).toThrow(
+            'no Story mission compound',
+        );
+        expect(() => ts2Extractor().buildAsset('chicago', [siberiaPak(), ts2Exe()])).toThrow(
+            'Downtown Chicago: no pak holds level 20',
+        );
+        expect(() => ts2Extractor().buildAsset('siberia', [siberiaPak()])).toThrow(NO_EXE_NOTE);
+    });
+});
