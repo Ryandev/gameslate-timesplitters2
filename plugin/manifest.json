@@ -1,7 +1,7 @@
 {
   "id": "timesplitters-2",
   "name": "TimeSplitters 2",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "sdkApi": 3,
   "games": [
     {
@@ -16,6 +16,12 @@
           "subfolders": [
             "Bin64"
           ]
+        }
+      ],
+      "builds": [
+        {
+          "id": "8a9aa6d976cb69489e87c4330cf86369",
+          "name": "TimeSplitters2.exe"
         }
       ]
     }
