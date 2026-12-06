@@ -353,15 +353,23 @@ Images have a `purpose` (`atlas`, `map`, `icon`, `actor`, which picks the folder
 - `{ format: 'webp', lossless: true }`;
 - `{ format: 'webp', quality: 88 }`.
 
-Every image of a game uses one format. In the sandbox:
+Every image of a game uses one format. A mesh may link to an atlas another asset builds (one
+atlas per campaign): the core writes the mesh once the atlas is written, whatever order the builder
+threads finish in. Test a first build into an empty out-dir: `extract-assets` exits 1 if any asset
+failed, so a race or a missing atlas can't pass as a partial success.
 
-- **No `TextDecoder`, `TextEncoder` or `Buffer`.** Decode UTF-8 by hand, and decode files in
-  chunks (`String.fromCharCode(...bytes)` has an argument limit).
+In the sandbox:
+
+- **No `TextDecoder`, `TextEncoder` or `Buffer`.** Decode Latin-1 and ASCII with `new
+  Bytes(data).toString('latin1', start, end)` (sdk >= 0.3.26 is fast at any length), and UTF-8 by
+  hand.
 - **One asset per unit of work** (per map, per actor): each gets its own time budget (10 minutes)
   and its own up-to-date stamp, and jobs build assets across several threads.
 - Inputs are named relative to the folder the player picked (`mods/pack.o2r`). The core also hands
   in the game's registry manifest as `registry/manifest.json` when there is one, so renders line up
-  with the registry's maps.
+  with the registry's maps, and each download as `downloads/<id>`. Code that reads every picked
+  file leaves those out with `isCoreInput(name)` (sdk 0.3.26): idtech1 read the registry manifest
+  as a WAD, so every build from picked WADs failed until 2026-12-06.
 - **Data from the web is a download, never a fetch.** Plugin code has no network and nothing
   runs outside the sandbox (`extract.ts` fails the build). Declare the file in the game's
   manifest entry, `downloads: [{ id, url, sha256 }]` with an exact https URL (a release asset, a
@@ -567,7 +575,22 @@ Every game ships a `<game>/README.md` (`plugin/<game-id>/README.md` in a multi-g
 `@gameslate/sdk`'s `GameSupportSchema` (pinned `builds` + verification tier; `map` status,
 `assetSource`, `geometry`, `layers`, `controls`, live `player`/`actors`, `pins`; and `panels` for
 vitals, inventory, missions, reference, timelines, and AI) followed by the five required headings
-in order:
+in order. Four `map.pins` flags each name a kind of pin, so set the one that fits rather than
+the nearest: `exits` (`kind: 'exit'` pins), `collectiblesOrItems` (pins the app can mark
+collected: a `collectedBy`, a `chestFlag` or `gsFlag`, or a pack `pinRules` entry with a
+`collectedBy` that matches the pin), `objectives` (`kind: 'objective'` pins) and
+`pointsOfInterest` (`kind: 'poi'` pins with none of those and no `requiresObjective`, such as
+vehicles, signposts and shops; required from sdk 0.3.29). A pin with no `kind` takes the one the
+map draws it as (`effectiveLandmarkKind`): calibration for a `ref_` id, else objective with a
+`requiresObjective`, else entry when `spoilerFree`, else poi. A pack rule matching on `kind`
+sees only a kind the pin states, so it misses kind-less pins. `npc`, `enemy`, `entry` and
+`note` pins have no pins flag. The other three, `autoHideCollected`, `customNotes` and
+`wayfinding`, are map features, not kinds of pin. The support check refuses
+`pointsOfInterest: false` when the built plugin's registry has such a poi pin; otherwise the
+flags are self-declared, because pins extracted on the player's PC never reach the built plugin.
+Until 0.3.29 there was no flag for plain points of interest, and
+Mario Party 3 filed them under `collectiblesOrItems` and Body Harvest under `objectives`
+(2026-12-06). The headings:
 
 1. `## Builds & Asset Extraction`
 2. `## Map`
@@ -748,6 +771,13 @@ the plugin repos) in the same change as the fix. The next game should not have t
   its byte (6 bits in BK's setup files), so refuse larger values. offsetof can't pin a
   bitfield: confirm it by disassembling the accessor (`llvm-objdump -d`) and place it relative
   to a pinned neighbouring field (BK, 2026-12-05).
+- **One save, two bit orders; and a C shift past 31 wraps.** Banjo-Kazooie's jiggies sit at
+  byte `(id - 1) / 8`, bit `id & 7`, but its progress bits at byte `index / 8`, bit `index & 7`:
+  take each array's indexing from its own accessor, and test a bit that only the right one
+  passes. Multi-bit fields in a bit array (`getNBits`) can straddle bytes: test one that does.
+  And `1 << (marker->id + 6)` for a Jinjo is a shift by 96..100, which MIPS `sllv` takes mod 32
+  (C calls it undefined): read the compiled shift with `objdump -dr` before mapping a value to a
+  bit (BK, 2026-12-06).
 - **Exit pins: read the spawn function first.** Some exits never place the player (BK's 0x65),
   some use hard-coded positions (0x80 and up): neither gets a pin. Keep duplicate exit nodes
   with unique ids (a `Map` keeps the last, not the one the game uses). Many exits drop the
@@ -837,11 +867,129 @@ the plugin repos) in the same change as the fix. The next game should not have t
   */` on the line directly above the statement (a function, class, `export default` or class
   property counts); it covers only calls that start on that statement's first line, never a loop
   body or a multi-line arrow's body below, and the build refuses an empty reason or a marker that
-  marks nothing. Decode text in chunks of at most 0x2000 bytes (marked) or by loop. Dependencies
+  marks nothing. Decode text with `Bytes#toString`. Before marking a spread "small", find what
+  bounds it (a 4-byte field, a 3-vertex triangle, a format's u8 count): a string that only looks
+  short (a name, a path) is bounded by nothing. Test a fix with at least 300k items (Node starts
+  throwing at about 150k); a test that size also catches a loop that went quadratic. Name
+  `extent`'s `what` as a plural (`'vertex xs'`): its errors read "no vertex xs". Dependencies
   aren't checked: if one handles map-sized arrays, test a big input in the sandbox
   (`@gameslate/sdk/host`). After a change that grows the geometry, run `gameslate extract-assets
   <game> --input <rom> --out-dir <scratch>` (the core's `dist/gameslate.mjs` with
   `GAMESLATE_PLUGINS_DIR=<plugin>/dist`).
+- **Reading a game's actor list.** A list that grows with `realloc` has no fixed size: cap the read
+  at a pool every entry must take from (Banjo-Kazooie's 0xE0-entry marker pool, one per actor) and
+  refuse a count above it. Read only the used slots, and test the size of every read by wrapping
+  `memory.read` (a mutation that read the whole capacity passed every result-based test; a guard
+  that only skips a big read outside play survives the same way). Check
+  an id → name table against the ROM's placements (count the setup files' props by id) to catch a
+  wrong id and find ids only code spawns. When the game removes an actor by moving its last one
+  into the freed slot, a slot index isn't a stable id: key on something that stays put (the
+  actor's pooled marker pointer). The pointer, header and slot reads aren't one instant: the game
+  bumps the count before it writes the new slot and can `realloc` the array between your reads.
+  Re-read the pointer and header after the slots and retry a few times; if it never settles, leave
+  `enemies`/`npcs` out for that tick (unknown, not none) rather than throw away the whole poll.
+  A header that matches before and after doesn't catch a slot the game hasn't written yet, so
+  retry on an impossible value too (a bad count, a NaN position, an id past the enum). Throw only
+  when it stays impossible across steady samples: that's not a tear. Read the game's remove
+  routine as well as its add: Banjo-Kazooie's `__actor_free` copies the last actor into the freed
+  slot before lowering the count and never clears the old one, so a just-counted slot can hold a
+  stale copy of a live actor under an unchanged header. Treat two used slots that share a unique
+  field (the marker pointer) as a torn sample. Log a give-up with `GameMemory.log`: plugin code
+  can't import `debug`. A fixed array with no count (Conker's `movement_obj[26]`) is one read of
+  its declared size: confirm the size from the linker (the next symbol's address), not from a
+  loop's literal. When the spawn code writes the model last and the clear starts at `type`, a torn
+  slot can't show a named actor in a stale place, so the name table is itself the guard. Throw
+  only after impossible samples on several polls in a row: an emulator paused mid-routine shows
+  the same half-written slot to every retry within one poll; a poll that skips the read (a menu)
+  ends the run. A used slot isn't a live character: read the kill, split and remove paths and
+  drop the dying states (Conker's `effect_killAndSplitActor` leaves a spinning-down victim plus
+  a copy, two dots for one kill), attached parts, and a mount while it's ridden. Check the loops'
+  bound against the array's size: Conker's last slot is an overflow scratch slot that never gets
+  cleared. The daemon holds a list that's
+  absent for a single poll, so a one-poll give-up doesn't blink the dots.
+  In play with nothing there, send empty lists: a missing list reads as "not tracked".
+- **A decomp's enum can name the wrong actor.** DK64's `ACTOR_DOGADON` (294) is K. Rool's Tiny
+  round; Dogadon is 236, and its boss overlay names and boss model enums are shuffled too. Settle
+  each name by where the ROM's placements put it (a boss sits only on its own map), and check
+  every lead's names (ScriptHawk's too) the same way.
+- **Two compressed members back to back.** DK64's global segment is code then data, packed one
+  after the other: inflate the whole ROM range and check the size equals VRAM to BSS start.
+  Inflating only the first member silently drops `.data`.
+- **`at += readThatMovesAt()` loses the call's own advance:** JavaScript reads `at` before the
+  call runs. Assign the result first.
+- **Collision that isn't a display list.** A game can collide with more than the level mesh: read
+  the function that builds its collision maps (Conker's `level_buildCollisionTris` builds map 2
+  from every placed object's model), not a "list N" label in notes. Port each filter it applies
+  (status bits, inactive flags), and take the placement matrix from the collision code even when
+  it's hand-written asm; it should multiply out to the render path's C matrix. When a placement
+  defers a field to a table in the game's data segment (Conker's `gGroupedObjectDefaults`),
+  unpack that segment from the player's ROM, check its size against the linker layout, confirm
+  every entry once in a scratch test against the decomp's table, and never commit it. Check the
+  new geometry by counting spawn points on a drawn floor with and without it: the count should
+  rise. Pin it exactly rather than asserting that a wrong rotation lowers it: in SM64 a negated
+  yaw *raised* it (points from other acts landed on the misturned object). That count can also
+  be blind to rotation: markers
+  often sit at a prop's centre, where turning it moves nothing (a flipped roll left Banjo-Kazooie's
+  count unchanged). Pin the rotation with unit rows computed from the game's own matrix steps, and
+  pin which maps gain floors, not only the total. Look for code that moves placed props after load
+  (BK's `func_803515EC`): those are drawn only where they start. An object's collision pose can
+  come from its behaviour as well as its placement: walk the script's data commands (scale,
+  position and angle writes, a `GOTO` into the middle of another script), read every native init
+  function a collision behaviour calls (match it by linker-map address), and refuse a pose write
+  you can't follow, but only for objects that have a model. Two unnamed static tables from one
+  `.c` file sit back to back in its `.data`: find the one with sentinels by shape, take the other
+  by offset, and confirm against the `.o`'s `.data` size. Read every object map the loader
+  spawns and every spawner: most of DKR's solid objects come from its second map
+  (`collectables`) or are spawned by animation nodes, which hand them their own position, turn
+  and size (take that transform from the spawner, `obj_init_animobject`, not the child's init).
+  Paired doors make a ROM check that sees rotation: closed halves must meet, and a flipped sign,
+  the wrong angle unit or the wrong size opens a gap (DKR, 2026-12-06).
+- **Declare every pin `category` in the pack's `catalogue.pinCategories`.** An undeclared one still
+  draws and is still offered by chips, the nudge and the AI, but the player gets no toggle for it,
+  so a spoiler can't be hidden. Write it as `PIN_CATEGORIES.<key>` from the game's
+  `pin-categories.ts`, which the pack's declarations read too, never as an expression; shared
+  builders (`topdown.ts`) set none. `plugin/pin-categories.test.ts` refuses anything else, and a
+  map test checks the built pins' categories. The core checks too: `gameslate-plugin validate`
+  (sdk 0.3.28) fails on registry pins in an undeclared category, and `extract-assets` writes
+  extracted ones but prints each category and exits 1 for pins your current asset code built
+  (pins in maps an earlier release left are reported, and a rebuild replaces them), so run it
+  on a real build before a release. Mark spoilers
+  `shownByDefault: false`. Renaming an id leaves maps built by earlier releases on the old id
+  until the player rebuilds them (gameslate-n64, 2026-12-06). When a category's pin `context`
+  ends with the answer (how a secret opens), set its `cardSentences` (sdk 0.3.28) to the leading
+  sentences the spot card may show; the AI still gets all of it. The core keys on no category
+  id (Doom's `secrets`, 2026-12-06). Emit those leading sentences for every pin, even when the
+  fact behind one is missing: a Doom secret with no pin to place it by dropped its "where"
+  sentence, so a two-sentence card showed how it opens. A sentence ends at `.`, `?` or `!`
+  before a space.
+- **An "exit" node may be where the player arrives, not what sends them on.** Banjo-Kazooie's
+  numbered entrance markers are arrival spots; the ways out are separate trigger boxes whose
+  destination comes from the warp function table the box's id selects. Read the code that fires
+  the warp before labelling anything. Filter nodes by the game's own test: a node-prop bit can mean
+  the game never tests the node, and such nodes carry ids past the table (BK's bit0, 0x8000,
+  2026-12-06).
+- **Tables loaded back to back: walk them exactly as the loader does.** Body Harvest's
+  `loadLevelData` skips 4 bytes after one table and aligns to 16 before the packed blocks; apply
+  the loader's own sanity checks (a first byte, a magic word) at each step, and confirm the walk
+  against the decomp's published counts. A token-stream parser ends where the game's does:
+  Body Harvest's condition reader stops only at a command-list marker, so a fixture without one
+  hangs, while the real data always has one (2026-12-06).
+- **Pointers into a segment loaded at run time** (SM64's behaviour scripts in segment 0x13): read
+  where the game's segment table says the segment was loaded and match offsets within it against
+  the map's segmented symbols, never fixed virtual addresses. When variants share one script
+  (Koopa and Koopa the Quick), read the init branch and test the parameter exactly: the tiny
+  Koopa's value is also above the race base.
+- **Take a field's order from the code that uses the data**, not from the loader's names: SM64's
+  `load_environmental_regions` names unused fields loX, hiX, loZ, hiZ, but `find_water_level`
+  reads loX, loZ, hiX, hiZ.
+- **A static table no symbol names** can be found in the player's ROM by its shape and sentinels
+  (null first and last entries): require exactly one match, keep the sentinels, and keep the first
+  entry for an id, as the game's own search does. Nothing from it is committed.
+- **Never build a long string with `+=` a piece at a time.** QuickJS copies the whole string on
+  every `+=`, so it is quadratic where Node is linear: a 1 MB string a byte at a time took 147 s
+  in the sandbox (the sdk's own `Bytes#toString` did this until 0.3.26). Push the pieces into an
+  array and `join('')`, and run a multi-MB input through the sandbox with `runInSandbox(code,
+  dir, budgetMs)` from `@gameslate/sdk/build` (sdk 0.3.27), not only vitest.
 - **Follow every source the floor or water query asks.** DK64's floor query merges the map mesh,
   placed models and actor boxes; Conker's water height comes from water props, trigger-zone
   volumes and surface type 8 at once. Port the game's query, not one of its sources, and say in
@@ -915,7 +1063,12 @@ the plugin repos) in the same change as the fix. The next game should not have t
   decomp's routine as a black-box test binary on the dev machine. A second agent, which never
   opens the source, implements from the spec and must match the binary's output on every real
   input. Why: on 2026-12-05 the Doom 64 decompressor was ported step by step from DOOM64-RE, and
-  had to be rewritten clean before the repo could be published.
+  had to be rewritten clean before the repo could be published. A parser for a data format counts
+  too: if you read the game's parser to learn the format, you can't then write ours. On 2026-12-06
+  Body Harvest's mission-stream reader, written by the agent that had read the unlicensed
+  `missions.c` for "facts only", came out function by function and error by error from the C.
+  Plan the split before anyone opens such code: it's the spec agent's, and someone else writes the
+  reader.
 - **Implement a game's decompressor at the game's widths, and check it on every file.** Doom 64's
   map compression is adaptive Huffman whose counts are C `short`s, rescaled only when the root
   count *equals* 2000. In MAP07 the root steps past 2000, the counts climb to 32767 and wrap, and
