@@ -61,7 +61,8 @@ function readBuildId(file: InputFile, sections: readonly Section[], opt: DataVie
         const ptr = dir.getUint32(off + 24, true);
         if (ptr + 4 + RSDS_GUID_BYTES > file.size) continue;
         const cv = file.read(ptr, 4 + RSDS_GUID_BYTES);
-        if (String.fromCharCode(...cv.subarray(0, 4)) === 'RSDS') return hex(cv.subarray(4));
+        const magic = Array.from(cv.subarray(0, 4), (c) => String.fromCharCode(c)).join('');
+        if (magic === 'RSDS') return hex(cv.subarray(4));
     }
     return null;
 }

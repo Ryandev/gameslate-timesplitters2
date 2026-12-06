@@ -6,7 +6,8 @@ const HEADER_BYTES = 16;
 const DIR_ENTRY_BYTES = 12;
 
 const viewOf = (b: Uint8Array): DataView => new DataView(b.buffer, b.byteOffset, b.byteLength);
-const magicOf = (b: Uint8Array): string => String.fromCharCode(...b.subarray(0, 4));
+const magicOf = (b: Uint8Array): string =>
+    Array.from(b.subarray(0, 4), (c) => String.fromCharCode(c)).join('');
 
 /* name.decode("ascii", "ignore").lower(): non-ASCII bytes vanish rather than fail. */
 function asciiIgnoreLower(bytes: Uint8Array): string {
