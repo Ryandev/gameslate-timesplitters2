@@ -1,13 +1,12 @@
 /* Binary readers for TS2 Story paks: the P8CK archive, pad/data pathing nodes, .xbr sections. */
-import type { InputFile } from '@gameslate/sdk';
+import { Bytes, type InputFile } from '@gameslate/sdk';
 
 const P8CK_MAGIC = 'P8CK';
 const HEADER_BYTES = 16;
 const DIR_ENTRY_BYTES = 12;
 
 const viewOf = (b: Uint8Array): DataView => new DataView(b.buffer, b.byteOffset, b.byteLength);
-const magicOf = (b: Uint8Array): string =>
-    Array.from(b.subarray(0, 4), (c) => String.fromCharCode(c)).join('');
+const magicOf = (b: Uint8Array): string => new Bytes(b).toString('latin1', 0, 4);
 
 /* name.decode("ascii", "ignore").lower(): non-ASCII bytes vanish rather than fail. */
 function asciiIgnoreLower(bytes: Uint8Array): string {

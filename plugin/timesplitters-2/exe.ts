@@ -3,7 +3,7 @@
  * asset sandbox: its PE headers, its CodeView build id (the GUID the live source matches), and
  * reads of its data by virtual address.
  */
-import type { InputFile } from '@gameslate/sdk';
+import { Bytes, type InputFile } from '@gameslate/sdk';
 
 const DOS_HEADER_BYTES = 64;
 const PE_OFFSET_FIELD = 0x3c;
@@ -61,8 +61,7 @@ function readBuildId(file: InputFile, sections: readonly Section[], opt: DataVie
         const ptr = dir.getUint32(off + 24, true);
         if (ptr + 4 + RSDS_GUID_BYTES > file.size) continue;
         const cv = file.read(ptr, 4 + RSDS_GUID_BYTES);
-        const magic = Array.from(cv.subarray(0, 4), (c) => String.fromCharCode(c)).join('');
-        if (magic === 'RSDS') return hex(cv.subarray(4));
+        if (new Bytes(cv).toString('latin1', 0, 4) === 'RSDS') return hex(cv.subarray(4));
     }
     return null;
 }
