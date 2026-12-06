@@ -62,7 +62,7 @@ panels:
 
 - **Geometry & Camera**: Multi-floor schematic vector floorplans (`1` to `3` vertical layers per Story level) with pan/zoom and two-finger 2D rotation.
 - **Live Entities**: Player position (in metres), heading, and room/section ID, plus up to active enemies and Story Mode friendly characters/hostages (`chrPoolPtr`) as live map markers.
-- **Pins**: Story objectives, gadgets, exits, and custom player notes.
+- **Pins**: Story objectives, exits, and custom player notes.
 
 ## Vitals, Inventory, Missions & Reference
 
@@ -70,12 +70,16 @@ panels:
 - **Inventory**: Story gadgets (`ElectroTool`, `Digital Camera`, `Temporal Uplink`) and equipped weapon state.
 - **Missions & AI**: Live primary/secondary/bonus Story objective completion and numeric progress counters (e.g. cameras destroyed, hostages rescued, consoles activated), plus gadget AI chips and curated hints.
 
-## Known Gaps
+## Limitations
 
-- Arcade League and Challenge maps outside the 10 Story missions do not have floorplans.
-- **Map: partial.** The Story level paks ship only inside Homefront's encrypted `gamehf2/lsao_cached.pak`, so the extractor works only for players who have extracted the `l_<level>_ST.pak` files from it themselves (e.g. with the third-party hf2decrypt); everyone else gets no map. A decrypt step in the extractor would need the cipher and key Homefront's CryEngine uses for that pak, from a source whose licence allows using them (or a clean-room spec), and then a reader that finds the `l_<level>_ST.pak` entries inside `lsao_cached.pak` and decrypts and unpacks only those, by range, in the sandbox. hf2decrypt's code is not ported.
-- Objective labels show as "Objective 1…": the Story paks hold no objective text. The game's labels sit in `TimeSplitters2.exe`'s string table (`.data`, pointers from file offset `0x24e1f70` in the `8a9aa6d9…` build), not yet mapped to objective ids.
-- GameCube/PS2/Xbox emulator builds are not supported (native Win64 port only).
+- **Not shown:** the map is partial. The Story level paks ship only inside Homefront's encrypted `gamehf2/lsao_cached.pak`, so the extractor works only for players who have extracted the `l_<level>_ST.pak` files from it themselves (e.g. with the third-party hf2decrypt); everyone else gets no map. A decrypt step in the extractor would need the cipher and key Homefront's CryEngine uses for that pak, from a source whose licence allows using them (or a clean-room spec), and then a reader that finds the `l_<level>_ST.pak` entries inside `lsao_cached.pak` and decrypts and unpacks only those, by range, in the sandbox. hf2decrypt's code is not ported.
+- **Not shown:** Arcade League and Challenge maps outside the 10 Story missions have no floorplans.
+- **Not shown:** objective labels show as "Objective 1…": the Story paks hold no objective text. The game's labels sit in `TimeSplitters2.exe`'s string table (`.data`, pointers from file offset `0x24e1f70` in the `8a9aa6d9…` build), not yet mapped to objective ids.
+- **Not shown:** weapon, ammo, armour and gadget pickups have no pins, and enemies have no pins (only live dots): the 66 pins are Story objectives and exits (`STORY_PINS`, `stages.ts`).
+- **Not shown:** ammo isn't read: the only counters are health and armour, and the inventory is partial (the Story gadgets and the weapons carried).
+- **Not shown:** the map has no wayfinding routes and shows no other players; the AI gets no summary of the live state (front matter: `wayfinding: false`, `rivalsOrPlayers: none`, `stateFacts: false`).
+- **Can be wrong:** 2 of the 66 pins, the Dam Crest and the Time Portal, stand on setup points whose difficulty flags aren't known, so they show on every difficulty (`map/pins.ts`).
+- **Not supported:** GameCube, PS2 and Xbox builds in an emulator (only the native Win64 port).
 
 ## Verification
 
