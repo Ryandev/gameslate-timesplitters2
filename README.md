@@ -10,7 +10,7 @@ yarn install
 yarn run check   # typecheck, tests (in the core's own sandbox), build, validate, support
 ```
 
-Built against `@gameslate/sdk` ^0.3.33.
+Built against `@gameslate/sdk` ^0.3.34.
 
 ## Support Matrix
 
