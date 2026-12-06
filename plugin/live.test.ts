@@ -61,11 +61,18 @@ function fakeProcess() {
 const rva = (offset: number) => MODULE_BASE + BigInt(offset);
 const at = (base: bigint, offset: number) => base + BigInt(offset);
 
+const PLAYER = 0x20000000n;
+const PLAYER_ENTITY = 0x20001000n;
+
 /* Chicago on Normal: the player with a Tommy Gun, a barrel drained of four, Big Tony nearby. */
 function chicagoProcess() {
+    return chicagoFake().memory;
+}
+
+function chicagoFake() {
     const p = fakeProcess();
-    const player = 0x20000000n;
-    const entity = 0x20001000n;
+    const player = PLAYER;
+    const entity = PLAYER_ENTITY;
     const chr = 0x20002000n;
     const tonyEntity = 0x20010000n;
     const objectives = 0x20020000n;
@@ -108,7 +115,7 @@ function chicagoProcess() {
     p.f32(at(tonyEntity, O.entity.posY), 18.8);
     p.f32(at(tonyEntity, O.entity.posZ), -86.4);
     p.i32(at(tonyEntity, O.entity.roomId), 30);
-    return p.memory;
+    return p;
 }
 
 /* The plugin as the core runs it: built, checked and loaded in the core's own sandbox. */
@@ -154,4 +161,20 @@ it('builds, passes the core checks, and decodes in the sandbox exactly as native
 it('attaches only to the build its offsets were verified against', () => {
     const memory = { ...chicagoProcess(), buildId: '0'.repeat(32) };
     expect(timeSplitters2Plugin.createSession(memory)).toBeNull();
+});
+
+/* Unread is not empty: what the player holds is left out, not reported as nothing. */
+type Fake = ReturnType<typeof fakeProcess>;
+it.each([
+    ['the front end', (p: Fake) => p.i32(rva(O.rva.gameMode), 0)],
+    ['an unread player entity', (p: Fake) => p.ptr(at(PLAYER, O.player.entityPtr), 0n)],
+    ['an unread character', (p: Fake) => p.ptr(at(PLAYER_ENTITY, O.entity.chrPtr), 0n)],
+    ['no local player', (p: Fake) => p.ptr(rva(O.rva.localPlayerPtr), 0n)],
+])('leaves the inventory out for %s', (_, change) => {
+    const p = chicagoFake();
+    change(p);
+    const state = timeSplitters2Plugin.createSession(p.memory)?.poll();
+    expect(state).toBeTruthy();
+    expect(state).not.toHaveProperty('inventory');
+    expect(state).not.toHaveProperty('equipped');
 });

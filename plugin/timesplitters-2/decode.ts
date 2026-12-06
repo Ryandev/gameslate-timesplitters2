@@ -29,7 +29,8 @@ export interface TimeSplitters2RawSnapshot {
     maxArmor: number;
     rightWeaponId: number;
     leftWeaponId: number;
-    carriedItemIds: number[];
+    /** null when the player's character wasn't read (no local player, or its chr unread) */
+    carriedItemIds: number[] | null;
     objectiveStatuses: number[];
     objectiveProgress?: Record<string, ObjectiveProgress>;
     enemies?: EnemyActor[];
@@ -109,18 +110,30 @@ function positionFor(snap: TimeSplitters2RawSnapshot, phase: GamePhase): Positio
     };
 }
 
-function inventoryFor(snap: TimeSplitters2RawSnapshot, equipped: string | null): string[] {
+/*
+ * What the player holds, or nothing at all ("not read") when the character wasn't read, or the
+ * phase has no player of their own: the front end, a load, or a cutscene level's puppet.
+ */
+function heldItems(
+    snap: TimeSplitters2RawSnapshot,
+    phase: GamePhase,
+): Pick<GameState, 'inventory' | 'equipped'> {
+    const carried = snap.carriedItemIds;
+    if (carried === null || !POSITIONED_PHASES.has(phase) || CUTSCENE_LEVELS.has(snap.levelId)) {
+        return {};
+    }
+    const equipped = TS2_ITEM_IDS[snap.rightWeaponId] ?? TS2_ITEM_IDS[snap.leftWeaponId] ?? null;
     const items = new Set<string>();
     if (equipped) items.add(equipped);
     const left = TS2_ITEM_IDS[snap.leftWeaponId];
     if (left) items.add(left);
-    for (const id of snap.carriedItemIds) {
+    for (const id of carried) {
         const mapped = TS2_ITEM_IDS[id];
         if (mapped) items.add(mapped);
     }
     /* "Unarmed" is only worth listing when it's all the player has, or what they're holding. */
     if (items.size > 1 && equipped !== 'unarmed') items.delete('unarmed');
-    return Array.from(items);
+    return { inventory: Array.from(items), equipped };
 }
 
 function objectiveStatus(raw: number): ObjectiveStatus {
@@ -193,7 +206,6 @@ function actorsFor(
 
 export function decodeTimeSplitters2Snapshot(snap: TimeSplitters2RawSnapshot): GameState {
     const phase = phaseFor(snap);
-    const equipped = TS2_ITEM_IDS[snap.rightWeaponId] ?? TS2_ITEM_IDS[snap.leftWeaponId] ?? null;
     const objectives = Object.fromEntries(
         snap.objectiveStatuses.map((raw, i) => [`obj_${i}`, objectiveStatus(raw)]),
     );
@@ -211,8 +223,7 @@ export function decodeTimeSplitters2Snapshot(snap: TimeSplitters2RawSnapshot): G
         position: positionFor(snap, phase),
         stats,
         counters: shooterMeterCounters(stats),
-        inventory: inventoryFor(snap, equipped),
-        equipped,
+        ...heldItems(snap, phase),
         objectives,
         ...(progress ? { objectiveProgress: progress } : {}),
         flags: flagsFor(snap, objectives),

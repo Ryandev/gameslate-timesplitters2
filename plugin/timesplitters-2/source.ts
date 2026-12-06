@@ -55,7 +55,7 @@ const NO_PLAYER: PlayerFields = {
     maxArmor: 100,
     rightWeaponId: 0,
     leftWeaponId: 0,
-    carriedItemIds: [],
+    carriedItemIds: null,
 };
 
 const validRoom = (room: number): number | undefined =>
@@ -90,10 +90,9 @@ class Ts2Memory {
 }
 
 /** Armour, guns and owned weapons from the character (chr) struct. */
-type ChrFields = Pick<
-    PlayerFields,
-    'armor' | 'maxArmor' | 'rightWeaponId' | 'leftWeaponId' | 'carriedItemIds'
->;
+type ChrFields = Pick<PlayerFields, 'armor' | 'maxArmor' | 'rightWeaponId' | 'leftWeaponId'> & {
+    carriedItemIds: number[];
+};
 
 function readChr(mem: Ts2Memory, chrPtr: bigint): ChrFields {
     const carriedItemIds: number[] = [];
@@ -159,8 +158,13 @@ function readEntity(mem: Ts2Memory, entityPtr: bigint, base: PlayerFields): Play
         ...base,
         roomId: validRoom(ent.readInt32LE(O.entity.roomId)) ?? base.roomId,
         ...(validHp ? { health: hp, maxHealth: maxHp } : {}),
-        ...(chr ?? {}),
-        carriedItemIds: [...(chr?.carriedItemIds ?? []), ...readPickupsOwnedBy(mem, entityPtr)],
+        /* without the chr its weapons are unread, so the pickups alone aren't what it holds */
+        ...(chr
+            ? {
+                  ...chr,
+                  carriedItemIds: [...chr.carriedItemIds, ...readPickupsOwnedBy(mem, entityPtr)],
+              }
+            : {}),
     };
 }
 

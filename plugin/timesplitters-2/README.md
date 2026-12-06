@@ -72,6 +72,7 @@ panels:
 
 ## Limitations
 
+- **Not tracked:** in the front end, while a level loads, in a cutscene level, and before the player's character is read, the inventory and the weapon in hand read "Not tracked" (`heldItems`, `decode.ts`).
 - **Not shown:** the map is partial. The Story level paks ship only inside Homefront's encrypted `gamehf2/lsao_cached.pak`, so the extractor works only for players who have extracted the `l_<level>_ST.pak` files from it themselves (e.g. with the third-party hf2decrypt); everyone else gets no map. A decrypt step in the extractor would need the cipher and key Homefront's CryEngine uses for that pak, from a source whose licence allows using them (or a clean-room spec), and then a reader that finds the `l_<level>_ST.pak` entries inside `lsao_cached.pak` and decrypts and unpacks only those, by range, in the sandbox. hf2decrypt's code is not ported.
 - **Not shown:** Arcade League and Challenge maps outside the 10 Story missions have no floorplans.
 - **Not shown:** objective labels show as "Objective 1…": the Story paks hold no objective text. The game's labels sit in `TimeSplitters2.exe`'s string table (`.data`, pointers from file offset `0x24e1f70` in the `8a9aa6d9…` build), not yet mapped to objective ids.
