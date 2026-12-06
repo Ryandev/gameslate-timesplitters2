@@ -40,11 +40,13 @@ function fakeProcess() {
         fill(new DataView(buf.buffer));
         return buf;
     };
+    /* reads starting at these addresses fail, as an unmapped page does */
+    const failing = new Set<bigint>();
     const memory: GameMemory = {
         buildId: BUILD_ID,
         commandLine: [],
         moduleBase: MODULE_BASE,
-        read: (address, n) => new Bytes(bytesAt(address, n)),
+        read: (address, n) => (failing.has(address) ? null : new Bytes(bytesAt(address, n))),
         isValidRange: () => true,
         resolveSymbol: () => null,
         refreshMappings: () => {},
@@ -55,6 +57,7 @@ function fakeProcess() {
         i16: (a: bigint, v: number) => put(a, encode(2, d => d.setInt16(0, v, true))),
         f32: (a: bigint, v: number) => put(a, encode(4, d => d.setFloat32(0, v, true))),
         ptr: (a: bigint, v: bigint) => put(a, encode(8, d => d.setBigUint64(0, v, true))),
+        failRead: (a: bigint) => failing.add(a),
     };
 }
 
@@ -63,6 +66,7 @@ const at = (base: bigint, offset: number) => base + BigInt(offset);
 
 const PLAYER = 0x20000000n;
 const PLAYER_ENTITY = 0x20001000n;
+const PLAYER_CHR = 0x20002000n;
 
 /* Chicago on Normal: the player with a Tommy Gun, a barrel drained of four, Big Tony nearby. */
 function chicagoProcess() {
@@ -73,7 +77,7 @@ function chicagoFake() {
     const p = fakeProcess();
     const player = PLAYER;
     const entity = PLAYER_ENTITY;
-    const chr = 0x20002000n;
+    const chr = PLAYER_CHR;
     const tonyEntity = 0x20010000n;
     const objectives = 0x20020000n;
     const pool = 0x21000000n;
@@ -163,18 +167,31 @@ it('attaches only to the build its offsets were verified against', () => {
     expect(timeSplitters2Plugin.createSession(memory)).toBeNull();
 });
 
-/* Unread is not empty: what the player holds is left out, not reported as nothing. */
+/*
+ * Unread is not empty: what the player holds, and a health or shield bar, is left out when it
+ * wasn't read, not reported as nothing (or as full health).
+ */
 type Fake = ReturnType<typeof fakeProcess>;
 it.each([
-    ['the front end', (p: Fake) => p.i32(rva(O.rva.gameMode), 0)],
-    ['an unread player entity', (p: Fake) => p.ptr(at(PLAYER, O.player.entityPtr), 0n)],
-    ['an unread character', (p: Fake) => p.ptr(at(PLAYER_ENTITY, O.entity.chrPtr), 0n)],
-    ['no local player', (p: Fake) => p.ptr(rva(O.rva.localPlayerPtr), 0n)],
-])('leaves the inventory out for %s', (_, change) => {
+    ['the front end', (p: Fake) => p.i32(rva(O.rva.gameMode), 0), {}],
+    ['an unread player entity', (p: Fake) => p.ptr(at(PLAYER, O.player.entityPtr), 0n), {}],
+    [
+        'an unread character',
+        (p: Fake) => p.ptr(at(PLAYER_ENTITY, O.entity.chrPtr), 0n),
+        { healthPct: 80 },
+    ],
+    ['no local player', (p: Fake) => p.ptr(rva(O.rva.localPlayerPtr), 0n), {}],
+    [
+        'a failed read of the owned weapons',
+        (p: Fake) => p.failRead(at(PLAYER_CHR, O.chr.ownedWeaponsOffset)),
+        { healthPct: 80, shieldPct: 25 },
+    ],
+])('leaves out what it did not read for %s', (_, change, counters) => {
     const p = chicagoFake();
     change(p);
     const state = timeSplitters2Plugin.createSession(p.memory)?.poll();
     expect(state).toBeTruthy();
     expect(state).not.toHaveProperty('inventory');
     expect(state).not.toHaveProperty('equipped');
+    expect(state?.counters ?? {}).toEqual(counters);
 });

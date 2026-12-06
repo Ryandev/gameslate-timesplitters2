@@ -23,10 +23,11 @@ export interface TimeSplitters2RawSnapshot {
     pos: { x: number; y: number; z: number } | null;
     yawDeg: number;
     roomId: number | undefined;
-    health: number;
-    maxHealth: number;
-    armor: number;
-    maxArmor: number;
+    /** null when the player's entity (health) or character (armour) wasn't read */
+    health: number | null;
+    maxHealth: number | null;
+    armor: number | null;
+    maxArmor: number | null;
     rightWeaponId: number;
     leftWeaponId: number;
     /** null when the player's character wasn't read (no local player, or its chr unread) */
@@ -110,6 +111,10 @@ function positionFor(snap: TimeSplitters2RawSnapshot, phase: GamePhase): Positio
     };
 }
 
+/* The phases whose player struct is the player's own run: not the front end, a load or a cutscene level's puppet. */
+const isOwnRun = (snap: TimeSplitters2RawSnapshot, phase: GamePhase): boolean =>
+    POSITIONED_PHASES.has(phase) && !CUTSCENE_LEVELS.has(snap.levelId);
+
 /*
  * What the player holds, or nothing at all ("not read") when the character wasn't read, or the
  * phase has no player of their own: the front end, a load, or a cutscene level's puppet.
@@ -119,9 +124,7 @@ function heldItems(
     phase: GamePhase,
 ): Pick<GameState, 'inventory' | 'equipped'> {
     const carried = snap.carriedItemIds;
-    if (carried === null || !POSITIONED_PHASES.has(phase) || CUTSCENE_LEVELS.has(snap.levelId)) {
-        return {};
-    }
+    if (carried === null || !isOwnRun(snap, phase)) return {};
     const equipped = TS2_ITEM_IDS[snap.rightWeaponId] ?? TS2_ITEM_IDS[snap.leftWeaponId] ?? null;
     const items = new Set<string>();
     if (equipped) items.add(equipped);
@@ -174,21 +177,27 @@ function flagsFor(
         story_mode: snap.gameMode === MODE_STORY,
         arcade_mode: MODE_ARCADE.has(snap.gameMode),
         challenge_mode: snap.gameMode === MODE_CHALLENGE,
-        has_armor: snap.armor > MIN_ARMOR,
+        ...(snap.armor !== null ? { has_armor: snap.armor > MIN_ARMOR } : {}),
         has_time_crystal: crystal !== undefined && objectives[crystal] === 'complete',
     };
 }
 
 const clampUnit = (v: number): number => Math.max(0, Math.min(1, round(v, 2)));
 
+const fraction = (value: number | null, max: number | null): number | undefined =>
+    value !== null && max !== null && max > 0 ? clampUnit(value / max) : undefined;
+
+/* Health and shield bars, each only when it was read in the player's own run: unknown, not full or empty. */
 function statsFor(
     snap: TimeSplitters2RawSnapshot,
     phase: GamePhase,
-): { health: number; shield: number } {
-    const menuHealth = phase === 'menu' ? 1 : 0;
+): { health?: number; shield?: number } {
+    if (!isOwnRun(snap, phase)) return {};
+    const health = fraction(snap.health, snap.maxHealth);
+    const shield = fraction(snap.armor, snap.maxArmor);
     return {
-        health: snap.maxHealth > 0 ? clampUnit(snap.health / snap.maxHealth) : menuHealth,
-        shield: snap.maxArmor > 0 ? clampUnit(snap.armor / snap.maxArmor) : 0,
+        ...(health !== undefined ? { health } : {}),
+        ...(shield !== undefined ? { shield } : {}),
     };
 }
 
@@ -221,8 +230,9 @@ export function decodeTimeSplitters2Snapshot(snap: TimeSplitters2RawSnapshot): G
         difficulty: TS2_DIFFICULTY_IDS[snap.difficulty] ?? 'normal',
         variant: 'vanilla',
         position: positionFor(snap, phase),
-        stats,
-        counters: shooterMeterCounters(stats),
+        ...(Object.keys(stats).length > 0
+            ? { stats, counters: shooterMeterCounters(stats) }
+            : {}),
         ...heldItems(snap, phase),
         objectives,
         ...(progress ? { objectiveProgress: progress } : {}),

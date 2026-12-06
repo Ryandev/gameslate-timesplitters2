@@ -64,3 +64,32 @@ describe('what the player holds', () => {
         expect(evaluate({ has: 'tommy_gun' }, s)).toBe('unknown');
     });
 });
+
+describe('the health and shield bars', () => {
+    it('are read in a level', () => {
+        const s = decodeTimeSplitters2Snapshot({ ...inStage, armor: 50 });
+        expect(s.counters).toEqual({ healthPct: 80, shieldPct: 50 });
+        expect(s.flags['has_armor']).toBe(true);
+    });
+
+    /* Regression: the front end read 100% health and a player not yet read 100%/0%. */
+    it.each([
+        ['in the front end', { gameMode: 0 }],
+        ['with no local player', { hasLocalPlayer: false }],
+        ['while a level loads', { levelId: 103 }],
+        ['in a cutscene level', { levelId: 104 }],
+        ['when neither was read', { health: null, maxHealth: null, armor: null, maxArmor: null }],
+    ])('are left out %s', (_, over) => {
+        const s = decodeTimeSplitters2Snapshot({ ...inStage, ...over });
+        expect(s).not.toHaveProperty('counters');
+        expect(s).not.toHaveProperty('stats');
+    });
+
+    it('leave out only the bar that was not read', () => {
+        const noArmour = decodeTimeSplitters2Snapshot({ ...inStage, armor: null, maxArmor: null });
+        expect(noArmour.counters).toEqual({ healthPct: 80 });
+        expect(noArmour.flags).not.toHaveProperty('has_armor');
+        const noHealth = decodeTimeSplitters2Snapshot({ ...inStage, health: null, maxHealth: null });
+        expect(noHealth.counters).toEqual({ shieldPct: 0 });
+    });
+});

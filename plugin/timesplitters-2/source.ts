@@ -49,10 +49,10 @@ const NO_PLAYER: PlayerFields = {
     pos: null,
     yawDeg: 0,
     roomId: undefined,
-    health: 100,
-    maxHealth: 100,
-    armor: 0,
-    maxArmor: 100,
+    health: null,
+    maxHealth: null,
+    armor: null,
+    maxArmor: null,
     rightWeaponId: 0,
     leftWeaponId: 0,
     carriedItemIds: null,
@@ -90,18 +90,18 @@ class Ts2Memory {
 }
 
 /** Armour, guns and owned weapons from the character (chr) struct. */
-type ChrFields = Pick<PlayerFields, 'armor' | 'maxArmor' | 'rightWeaponId' | 'leftWeaponId'> & {
-    carriedItemIds: number[];
-};
+type ChrFields = Pick<
+    PlayerFields,
+    'armor' | 'maxArmor' | 'rightWeaponId' | 'leftWeaponId' | 'carriedItemIds'
+>;
 
 function readChr(mem: Ts2Memory, chrPtr: bigint): ChrFields {
-    const carriedItemIds: number[] = [];
     const out: ChrFields = {
-        armor: 0,
-        maxArmor: 100,
+        armor: null,
+        maxArmor: null,
         rightWeaponId: 0,
         leftWeaponId: 0,
-        carriedItemIds,
+        carriedItemIds: null,
     };
     const hdr = mem.reader.read(chrPtr, CHR_HEADER_BYTES);
     if (hdr) {
@@ -119,8 +119,13 @@ function readChr(mem: Ts2Memory, chrPtr: bigint): ChrFields {
         chrPtr + BigInt(O.chr.ownedWeaponsOffset),
         O.chr.ownedWeaponsCount * 4,
     );
-    for (let w = 0; owned && w < O.chr.ownedWeaponsCount; w++) {
-        if (owned.readInt32LE(w * 4) !== 0) carriedItemIds.push(w + 1);
+    /* a failed read leaves the list null (unread), not empty */
+    if (owned) {
+        const carriedItemIds: number[] = [];
+        for (let w = 0; w < O.chr.ownedWeaponsCount; w++) {
+            if (owned.readInt32LE(w * 4) !== 0) carriedItemIds.push(w + 1);
+        }
+        out.carriedItemIds = carriedItemIds;
     }
     if (out.rightWeaponId <= 0) {
         const eq = mem.i32(chrPtr + BigInt(O.chr.equippedWeaponId));
@@ -145,6 +150,12 @@ function readPickupsOwnedBy(mem: Ts2Memory, owner: bigint): number[] {
     return ids;
 }
 
+/* The pickups the entity owns join the chr's weapons; without those the list stays unread. */
+function withPickups(chr: ChrFields, pickups: number[]): ChrFields {
+    const carried = chr.carriedItemIds;
+    return { ...chr, carriedItemIds: carried === null ? null : [...carried, ...pickups] };
+}
+
 /** Room, health and (via chr and the pickup pool) equipment from the player's entity. */
 function readEntity(mem: Ts2Memory, entityPtr: bigint, base: PlayerFields): PlayerFields {
     const ent = mem.reader.read(entityPtr, ENTITY_BYTES);
@@ -159,12 +170,7 @@ function readEntity(mem: Ts2Memory, entityPtr: bigint, base: PlayerFields): Play
         roomId: validRoom(ent.readInt32LE(O.entity.roomId)) ?? base.roomId,
         ...(validHp ? { health: hp, maxHealth: maxHp } : {}),
         /* without the chr its weapons are unread, so the pickups alone aren't what it holds */
-        ...(chr
-            ? {
-                  ...chr,
-                  carriedItemIds: [...chr.carriedItemIds, ...readPickupsOwnedBy(mem, entityPtr)],
-              }
-            : {}),
+        ...(chr ? withPickups(chr, readPickupsOwnedBy(mem, entityPtr)) : {}),
     };
 }
 

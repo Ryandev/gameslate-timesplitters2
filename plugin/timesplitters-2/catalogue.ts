@@ -29,10 +29,13 @@ export const SHOOTER_METERS = [
     { id: 'shieldPct', label: 'Shield', role: 'armor', max: 100, format: 'percent' },
 ] as const satisfies CatalogueCounter[];
 
-/** `SHOOTER_METERS` values from 0..1 bars */
+/** `SHOOTER_METERS` values from 0..1 bars; a bar not read stays out */
 export function shooterMeterCounters(stats: {
-    health: number;
-    shield: number;
+    health?: number;
+    shield?: number;
 }): Record<string, number> {
-    return { healthPct: Math.round(stats.health * 100), shieldPct: Math.round(stats.shield * 100) };
+    return {
+        ...(stats.health !== undefined ? { healthPct: Math.round(stats.health * 100) } : {}),
+        ...(stats.shield !== undefined ? { shieldPct: Math.round(stats.shield * 100) } : {}),
+    };
 }
