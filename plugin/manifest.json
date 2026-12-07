@@ -9,7 +9,7 @@
       "title": "TimeSplitters 2",
       "inputs": [
         {
-          "label": "Your TS2 Story level paks (l_<level>_ST.pak) and TimeSplitters2.exe (in Bin64)",
+          "label": "TS2 Story level paks (l_<level>_ST.pak) and TimeSplitters2.exe (in Bin64)",
           "folders": [
             "~/.local/share/Steam/steamapps/common/Homefront_The_Revolution"
           ],
