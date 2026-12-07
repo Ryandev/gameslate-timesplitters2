@@ -8,6 +8,7 @@ against `GameSupportSchema`.
 ```bash
 yarn install
 yarn run check   # typecheck, tests (in the core's own sandbox), build, validate, support
+yarn check-and-commit -m "type(scope): description" <path>...   # the check, then a commit of only those paths, on exit 0
 ```
 
 Built against `@gameslate/sdk` ^0.3.34.
