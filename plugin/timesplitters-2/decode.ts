@@ -188,7 +188,7 @@ const fraction = (value: number | null, max: number | null): number | undefined 
     value !== null && max !== null && max > 0 ? clampUnit(value / max) : undefined;
 
 /* Health and shield bars, each only when it was read in the player's own run: unknown, not full or empty. */
-function statsFor(
+function metersFor(
     snap: TimeSplitters2RawSnapshot,
     phase: GamePhase,
 ): { health?: number; shield?: number } {
@@ -219,7 +219,7 @@ export function decodeTimeSplitters2Snapshot(snap: TimeSplitters2RawSnapshot): G
         snap.objectiveStatuses.map((raw, i) => [`obj_${i}`, objectiveStatus(raw)]),
     );
     const progress = normalizedProgress(snap.objectiveProgress, objectives);
-    const stats = statsFor(snap, phase);
+    const meters = metersFor(snap, phase);
     return {
         phase,
         provenance: { source: 'ram', asOf: snap.timestamp, frame: snap.frame },
@@ -230,9 +230,7 @@ export function decodeTimeSplitters2Snapshot(snap: TimeSplitters2RawSnapshot): G
         difficulty: TS2_DIFFICULTY_IDS[snap.difficulty] ?? 'normal',
         variant: 'vanilla',
         position: positionFor(snap, phase),
-        ...(Object.keys(stats).length > 0
-            ? { stats, counters: shooterMeterCounters(stats) }
-            : {}),
+        ...(Object.keys(meters).length > 0 ? { counters: shooterMeterCounters(meters) } : {}),
         ...heldItems(snap, phase),
         objectives,
         ...(progress ? { objectiveProgress: progress } : {}),

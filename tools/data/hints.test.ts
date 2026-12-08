@@ -37,8 +37,7 @@ describe('TimeSplitters 2 hints', () => {
         expect(neoEasyState.phase).toBe('in_stage');
         expect(neoEasyState.locationId).toBe('neotokyo');
         expect(neoEasyState.difficulty).toBe('easy');
-        expect(neoEasyState.stats?.health).toBe(0.8);
-        expect(neoEasyState.stats?.shield).toBe(0.5);
+        expect(neoEasyState.counters).toEqual({ healthPct: 80, shieldPct: 50 });
         expect(neoEasyState.equipped).toBe('digital_camera');
         expect(neoEasyState.flags.has_time_crystal).toBe(true);
         expect(neoEasyState.objectiveProgress?.obj_2).toEqual({ current: 1, target: 2 });

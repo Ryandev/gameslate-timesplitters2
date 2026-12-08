@@ -2,7 +2,7 @@
   "id": "timesplitters-2",
   "name": "TimeSplitters 2",
   "version": "0.2.5",
-  "sdkApi": 3,
+  "sdkApi": 4,
   "games": [
     {
       "id": "timesplitters-2",

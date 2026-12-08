@@ -30,12 +30,12 @@ export const SHOOTER_METERS = [
 ] as const satisfies CatalogueCounter[];
 
 /** `SHOOTER_METERS` values from 0..1 bars; a bar not read stays out */
-export function shooterMeterCounters(stats: {
+export function shooterMeterCounters(bars: {
     health?: number;
     shield?: number;
 }): Record<string, number> {
     return {
-        ...(stats.health !== undefined ? { healthPct: Math.round(stats.health * 100) } : {}),
-        ...(stats.shield !== undefined ? { shieldPct: Math.round(stats.shield * 100) } : {}),
+        ...(bars.health !== undefined ? { healthPct: Math.round(bars.health * 100) } : {}),
+        ...(bars.shield !== undefined ? { shieldPct: Math.round(bars.shield * 100) } : {}),
     };
 }

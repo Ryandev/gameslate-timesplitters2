@@ -69,6 +69,8 @@ describe('the health and shield bars', () => {
     it('are read in a level', () => {
         const s = decodeTimeSplitters2Snapshot({ ...inStage, armor: 50 });
         expect(s.counters).toEqual({ healthPct: 80, shieldPct: 50 });
+        /* contract 4: the counters only, no `stats` copy */
+        expect(s).not.toHaveProperty('stats');
         expect(s.flags['has_armor']).toBe(true);
     });
 
