@@ -34,13 +34,13 @@ describe('what the player holds', () => {
         ['in a level', {}],
         ['paused', { pauseState: 1 }],
         ['in a scripted sequence', { playerState: 6 }],
-    ])('is read %s', (_, over) => {
+    ])('PLAYER-01: is read %s', (_, over) => {
         const s = decodeTimeSplitters2Snapshot({ ...inStage, ...over });
         expect(s.inventory).toEqual(['tommy_gun']);
         expect(s.equipped).toBe('tommy_gun');
     });
 
-    it('holds nothing when the character was read and carries nothing', () => {
+    it('PLAYER-02: holds nothing when the character was read and carries nothing', () => {
         const s = decodeTimeSplitters2Snapshot({
             ...inStage,
             rightWeaponId: 0,
@@ -57,7 +57,7 @@ describe('what the player holds', () => {
         ['while a level loads', { levelId: 103 }],
         ['in a cutscene level', { levelId: 104 }],
         ['when the character was not read', { carriedItemIds: null }],
-    ])('is left out %s', (_, over) => {
+    ])('PLAYER-01: is left out %s', (_, over) => {
         const s = decodeTimeSplitters2Snapshot({ ...inStage, ...over });
         expect(s).not.toHaveProperty('inventory');
         expect(s).not.toHaveProperty('equipped');
@@ -66,7 +66,7 @@ describe('what the player holds', () => {
 });
 
 describe('the health and shield bars', () => {
-    it('are read in a level', () => {
+    it('PLAYER-03: are read in a level', () => {
         const s = decodeTimeSplitters2Snapshot({ ...inStage, armor: 50 });
         expect(s.counters).toEqual({ healthPct: 80, shieldPct: 50 });
         /* contract 4: the counters only, no `stats` copy */
@@ -81,13 +81,13 @@ describe('the health and shield bars', () => {
         ['while a level loads', { levelId: 103 }],
         ['in a cutscene level', { levelId: 104 }],
         ['when neither was read', { health: null, maxHealth: null, armor: null, maxArmor: null }],
-    ])('are left out %s', (_, over) => {
+    ])('PLAYER-03: are left out %s', (_, over) => {
         const s = decodeTimeSplitters2Snapshot({ ...inStage, ...over });
         expect(s).not.toHaveProperty('counters');
         expect(s).not.toHaveProperty('stats');
     });
 
-    it('leave out only the bar that was not read', () => {
+    it('PLAYER-03: leave out only the bar that was not read', () => {
         const noArmour = decodeTimeSplitters2Snapshot({ ...inStage, armor: null, maxArmor: null });
         expect(noArmour.counters).toEqual({ healthPct: 80 });
         expect(noArmour.flags).not.toHaveProperty('has_armor');

@@ -186,7 +186,7 @@ it.each([
         (p: Fake) => p.failRead(at(PLAYER_CHR, O.chr.ownedWeaponsOffset)),
         { healthPct: 80, shieldPct: 25 },
     ],
-])('leaves out what it did not read for %s', (_, change, counters) => {
+])('PLAYER-01, PLAYER-03: leaves out what it did not read for %s', (_, change, counters) => {
     const p = chicagoFake();
     change(p);
     const state = timeSplitters2Plugin.createSession(p.memory)?.poll();
