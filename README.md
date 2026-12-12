@@ -11,7 +11,8 @@ yarn run check   # typecheck, tests (in the core's own sandbox), build, validate
 yarn check-and-commit -m "type(scope): description" <path>...   # the check, then a commit of only those paths, on exit 0
 ```
 
-Built against `@gameslate/sdk` ^0.3.34.
+Built against `@gameslate/sdk` ^0.4.5. The agent skills in `.claude/skills/` are the how-to,
+and `.claude/rules/` the rules they cite.
 
 ## Support Matrix
 
@@ -49,3 +50,25 @@ the game's text), item names, chips (`tools/data/`) and our hint prose (`tools/d
 `TS2_PAKS_DIR` and `TS2_EXE` are set (in the environment or `.env.local`, see
 `.env.local.example`), and `map/pins.exe.test.ts` reads the pins from the exe when `TS2_EXE` is;
 both skip otherwise.
+
+Code ported from another project is named in `THIRD_PARTY_NOTICES.md` (nothing yet).
+
+## Tests against your own files
+
+Tests that need the game's files (the paks, the exe, the objective labels) run only when their
+variable is set, and the normal check skips them. `.env.local.example` lists every variable the
+repo reads: copy it to `.env.local` (git-ignored) and fill in your paths.
+
+## Verify routes
+
+`verify/` holds routes that run the game to a known moment and check what GameSlate reports
+(`gameslate-plugin verify verify/<route>.json`); `verify/README.md` describes the files. There are
+none yet.
+
+## Release
+
+Bump the version in `package.json` and `plugin/manifest.json`, then push a `vX.Y.Z` tag. The release
+workflow runs the whole check, then uploads `timesplitters-2-X.Y.Z.zip`, its `.sha256` and
+`manifest.json`. Players add the plugin in GameSlate's settings (the cog, "Add plugin") with
+`https://github.com/<owner>/gameslate-timesplitters2/releases/latest/download/manifest.json`, and
+GameSlate checks that URL for updates.
