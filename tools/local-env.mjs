@@ -33,3 +33,6 @@ export function requireLocalEnv(name, purpose, env = process.env, file = LOCAL_E
     }
     return value;
 }
+
+/** The host part of an ssh target (`gamer@pc.local` → `pc.local`). */
+export const sshTargetHost = target => target.slice(target.lastIndexOf('@') + 1);

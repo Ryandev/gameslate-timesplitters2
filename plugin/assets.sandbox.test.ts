@@ -7,6 +7,10 @@ import { expect, it } from 'vitest';
 import { farLists, makeTs2Exe } from './timesplitters-2/fixtures/exe.js';
 import { makeLevelPak } from './timesplitters-2/fixtures/level.js';
 
+/* Building the bundle and starting the sandbox ran past vitest's 5 s default under load in
+ * gameslate-n64 (2026-12-06): this test gets room for its own work. */
+const BUILD_AND_SANDBOX_TIMEOUT_MS = 30_000;
+
 /* The extractor as the core runs it: bundled, in the asset sandbox, reading a pak by range. */
 it('lists and builds a Story map in the sandbox from a pak and the exe on disk', async () => {
     const out = fs.mkdtempSync(path.join(os.tmpdir(), 'timesplitters-2-assets-'));
@@ -55,4 +59,4 @@ it('lists and builds a Story map in the sandbox from a pak and the exe on disk',
         sandbox.dispose();
         inputs.close();
     }
-});
+}, BUILD_AND_SANDBOX_TIMEOUT_MS);

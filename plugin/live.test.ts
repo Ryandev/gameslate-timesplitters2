@@ -9,6 +9,13 @@ import { expect, it } from 'vitest';
 import { TS2_OFFSETS as O } from './timesplitters-2/offsets.js';
 import { timeSplitters2Plugin } from './timesplitters-2/source.js';
 
+/*
+ * Building the bundle and loading it in QuickJS took 4.1-4.4 s for gameslate-n64 at a load average
+ * of 30-50, and ran past vitest's 5 s default twice at about 27 (2026-12-06): this test gets room
+ * for its own work, not a raised global default.
+ */
+const BUILD_AND_SANDBOX_TIMEOUT_MS = 30_000;
+
 const BUILD_ID = '8a9aa6d976cb69489e87c4330cf86369';
 const MODULE_BASE = 0x140000000n;
 const PAGE_BYTES = 0x1000;
@@ -160,7 +167,7 @@ it('builds, passes the core checks, and decodes in the sandbox exactly as native
 
     /* the pack contract: every condition, slot and counter names something the catalogue has */
     for (const pack of plugin.live.packs) expect(checkCatalogue(pack.catalogue)).toEqual([]);
-});
+}, BUILD_AND_SANDBOX_TIMEOUT_MS);
 
 it('attaches only to the build its offsets were verified against', () => {
     const memory = { ...chicagoProcess(), buildId: '0'.repeat(32) };
