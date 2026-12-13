@@ -12,6 +12,7 @@
     "validate": "gameslate-plugin validate dist/timesplitters-2",
     "support": "gameslate-plugin support plugin --built dist/timesplitters-2",
     "check": "yarn typecheck && yarn lint:caps && yarn test && yarn build && yarn validate && yarn support",
+    "audit:deps": "node tools/audit-deps.mjs",
     "check-and-commit": "node tools/check-and-commit.mjs",
     "registry:build": "vite-node tools/build-registry.ts",
     "postinstall": "git config core.hooksPath .githooks || true"
