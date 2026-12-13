@@ -74,6 +74,9 @@ function expectCalibrated(layer: MapLayer, viewBox: readonly [number, number]): 
     expect(Math.sign(sArea), `Mirrored orientation on ${layer.id}`).toBe(Math.sign(wArea));
 }
 
+/* building all 10 missions from the paks takes seconds (about 12 in a full check), not a budget */
+const WHOLE_BUILD_TIMEOUT_MS = 60_000;
+
 describe.skipIf(!PAKS_DIR || !EXE)(
     'TimeSplitters 2 maps from the Story paks and exe (needs TS2_PAKS_DIR and TS2_EXE)',
     () => {
@@ -124,5 +127,5 @@ describe.skipIf(!PAKS_DIR || !EXE)(
         for (const [lid] of mapped) {
             expect(coveredLocs.has(lid), `Mapped TS2 location ${lid} has 0 hints`).toBe(true);
         }
-    });
+    }, WHOLE_BUILD_TIMEOUT_MS);
 });
