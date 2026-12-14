@@ -1,6 +1,7 @@
 {
   "id": "timesplitters-2",
   "name": "TimeSplitters 2",
+  "author": "Ryandev",
   "version": "0.4.0",
   "sdkApi": 5,
   "games": [
@@ -25,6 +26,27 @@
           "kind": "program"
         }
       ]
+    }
+  ],
+  "credits": [
+    {
+      "name": "TS2 Redux",
+      "for": "the TimeSplitters 2 build inside Homefront: The Revolution that the plugin reads live and builds maps from"
+    },
+    {
+      "name": "Proton (Valve)",
+      "for": "runs the Windows game on Linux, where the plugin reads it",
+      "url": "https://github.com/ValveSoftware/Proton"
+    },
+    {
+      "name": "CPython",
+      "for": "math.hypot's algorithm, followed so the map geometry matches the Python builder",
+      "url": "https://github.com/python/cpython"
+    },
+    {
+      "name": "Zod",
+      "for": "data validation, bundled in the plugin's code",
+      "url": "https://github.com/colinhacks/zod"
     }
   ]
 }
