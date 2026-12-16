@@ -77,6 +77,11 @@ panels:
 - **Not shown:** Arcade League and Challenge maps outside the 10 Story missions have no floorplans.
 - **Not shown:** objective labels show as "Objective 1…": the Story paks hold no objective text. The game's labels sit in `TimeSplitters2.exe`'s string table (`.data`, pointers from file offset `0x24e1f70` in the `8a9aa6d9…` build), not yet mapped to objective ids.
 - **Not shown:** weapon, ammo, armour and gadget pickups have no pins, and enemies have no pins (only live dots): the 66 pins are Story objectives and exits (`STORY_PINS`, `stages.ts`).
+- **Not shown:** pictures in the Inventory: the Story gadgets and the weapons carried are names
+  alone, as no picture is built. Any picture the game draws for them would come from its paks,
+  which ship encrypted inside `lsao_cached.pak` (see the map's line above), and no icon table in
+  `TimeSplitters2.exe` is mapped to the item ids. Building them would need that decrypt step and
+  the table first.
 - **Not shown:** ammo isn't read: the only counters are health and armour, and the inventory is partial (the Story gadgets and the weapons carried).
 - **Not shown:** the map has no wayfinding routes and shows no other players; the AI gets no summary of the live state (front matter: `wayfinding: false`, `rivalsOrPlayers: none`, `stateFacts: false`).
 - **Can be wrong:** 2 of the 66 pins, the Dam Crest and the Time Portal, stand on setup points whose difficulty flags aren't known, so they show on every difficulty (`map/pins.ts`).

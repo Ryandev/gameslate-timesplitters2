@@ -2,7 +2,7 @@ import type { CatalogueItem, GamePack } from '@gameslate/sdk';
 import { EMPTY_CATALOGUE, gadgetChips, SHOOTER_METERS } from './catalogue.js';
 
 /*
- * TimeSplitters 2 (GameCube via Dolphin, run inside the Homefront install). Missions and
+ * TimeSplitters 2 (the native Win64 port inside Homefront's install, TS2 Redux). Missions and
  * objectives come from the registry; the pack adds the story gadgets the AI chips ask about.
  */
 export const GADGETS: CatalogueItem[] = [
