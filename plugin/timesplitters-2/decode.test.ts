@@ -118,9 +118,10 @@ describe("a hacked game's values", () => {
     });
 
     it.each([
-        ['a count past its target', 7, { current: 7, target: 4 }],
-        ['a count below 0', -1, { current: 4, target: 4 }],
-    ])('PLAYER-04: show a completed objective with %s as held, or full', (_, current, shown) => {
+        ['a count past its target', 7, { obj_0: { current: 7, target: 4 } }],
+        ['a count short of its target', 2, { obj_0: { current: 2, target: 4 } }],
+        ['a count below 0', -1, undefined],
+    ])('PLAYER-04: show a completed objective with %s as held, or leave it out', (_, current, shown) => {
         const s = decodeTimeSplitters2Snapshot({
             ...inStage,
             objectiveStatuses: [5],
@@ -128,7 +129,7 @@ describe("a hacked game's values", () => {
         });
         expect(s).not.toBeNull();
         expect(s.objectives['obj_0']).toBe('complete');
-        expect(s.objectiveProgress).toEqual({ obj_0: shown });
+        expect(s.objectiveProgress).toEqual(shown);
     });
 
     it("PLAYER-04: show an objective's count past its target as the game holds it", () => {

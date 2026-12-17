@@ -148,24 +148,21 @@ function objectiveStatus(raw: number): ObjectiveStatus {
 /*
  * Counted progress as the game holds it, past its target too, completed or not (fail-loud.md,
  * "The game's own value", decided 2026-12-17). A count below 0 is one the progress field can't
- * hold: a completed objective then shows as full, any other leaves its progress alone out.
+ * hold: it leaves that objective's progress alone out, completed or not (its status still says
+ * done), never the target put in its place (fail-loud.md, "Invent nothing").
  */
 function normalizedProgress(
     progress: Record<string, ObjectiveProgress> | undefined,
-    objectives: Record<string, ObjectiveStatus>,
 ): Record<string, ObjectiveProgress> | undefined {
     const valid = Object.entries(progress ?? {}).filter(
-        ([id, p]) =>
-            p.target > 0 &&
-            p.target <= MAX_PROGRESS_TARGET &&
-            (objectives[id] === 'complete' || p.current >= 0),
+        ([, p]) => p.target > 0 && p.target <= MAX_PROGRESS_TARGET && p.current >= 0,
     );
     if (valid.length === 0) return undefined;
     return Object.fromEntries(
         valid.map(([id, p]) => [
             id,
             {
-                current: p.current >= 0 ? Math.floor(p.current) : Math.floor(p.target),
+                current: Math.floor(p.current),
                 target: Math.floor(p.target),
             },
         ]),
@@ -226,7 +223,7 @@ export function decodeTimeSplitters2Snapshot(snap: TimeSplitters2RawSnapshot): G
     const objectives = Object.fromEntries(
         snap.objectiveStatuses.map((raw, i) => [`obj_${i}`, objectiveStatus(raw)]),
     );
-    const progress = normalizedProgress(snap.objectiveProgress, objectives);
+    const progress = normalizedProgress(snap.objectiveProgress);
     const meters = metersFor(snap, phase);
     return {
         phase,

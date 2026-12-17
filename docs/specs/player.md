@@ -15,6 +15,6 @@ Unread is not empty: what the game didn't let us read is left out, and the app s
 - **PLAYER-04** A bar or an objective's count past what normal play allows (a cheat, a modded game)
   is shown as the game holds it, never cut to full: health at 250%, 7 of 4 targets, completed or
   not. A count below 0, which no count can be, leaves that objective's count out and keeps the
-  rest, or shows a completed objective as full; a bar whose float isn't a number (NaN, Infinity)
+  rest, completed or not (its status still says done; the target is never put in its place); a bar whose float isn't a number (NaN, Infinity)
   is left out on its own. _(the maintainer, 2026-12-17: "If someone has hacked the game, we
   should be as authentic to the game memory data as we can")_
