@@ -146,9 +146,9 @@ function objectiveStatus(raw: number): ObjectiveStatus {
 }
 
 /*
- * Counted progress as the game holds it, past its target too (fail-loud.md, "The game's own
- * value", decided 2026-12-17); a completed objective shows as full. A count below 0 is one the
- * progress field can't hold, so that objective's progress alone is left out.
+ * Counted progress as the game holds it, past its target too, completed or not (fail-loud.md,
+ * "The game's own value", decided 2026-12-17). A count below 0 is one the progress field can't
+ * hold: a completed objective then shows as full, any other leaves its progress alone out.
  */
 function normalizedProgress(
     progress: Record<string, ObjectiveProgress> | undefined,
@@ -165,10 +165,7 @@ function normalizedProgress(
         valid.map(([id, p]) => [
             id,
             {
-                current:
-                    objectives[id] === 'complete'
-                        ? p.target
-                        : Math.floor(p.current),
+                current: p.current >= 0 ? Math.floor(p.current) : Math.floor(p.target),
                 target: Math.floor(p.target),
             },
         ]),
@@ -189,9 +186,14 @@ function flagsFor(
     };
 }
 
-/* Not cut to 0..1: health past its maximum (a cheat, a mod) shows as the game holds it. */
+/*
+ * Not cut to 0..1: health past its maximum (a cheat, a mod) shows as the game holds it. A float
+ * that isn't a number (NaN, Infinity) can't be a bar, so that bar alone is left out.
+ */
 const fraction = (value: number | null, max: number | null): number | undefined =>
-    value !== null && max !== null && max > 0 ? round(value / max, 2) : undefined;
+    value !== null && max !== null && Number.isFinite(value) && Number.isFinite(max) && max > 0
+        ? round(value / max, 2)
+        : undefined;
 
 /* Health and shield bars, each only when it was read in the player's own run: unknown, not full or empty. */
 function metersFor(

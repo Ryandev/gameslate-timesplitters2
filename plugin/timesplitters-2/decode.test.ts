@@ -104,6 +104,33 @@ describe("a hacked game's values", () => {
         expect(s.counters).toEqual({ healthPct: 250, shieldPct: 300 });
     });
 
+    it.each([
+        ['health Infinity', { health: Infinity }, { shieldPct: 0 }],
+        ['health NaN', { health: NaN }, { shieldPct: 0 }],
+        ['armour Infinity', { armor: Infinity }, { healthPct: 80 }],
+        ['armour NaN', { armor: NaN }, { healthPct: 80 }],
+        ['max armour NaN', { maxArmor: NaN }, { healthPct: 80 }],
+    ])('PLAYER-04: leave out only a bar whose float is not a number (%s)', (_, over, counters) => {
+        const s = decodeTimeSplitters2Snapshot({ ...inStage, ...over });
+        expect(s).not.toBeNull();
+        expect(s.counters).toEqual(counters);
+        expect(s.locationId).toBe('chicago');
+    });
+
+    it.each([
+        ['a count past its target', 7, { current: 7, target: 4 }],
+        ['a count below 0', -1, { current: 4, target: 4 }],
+    ])('PLAYER-04: show a completed objective with %s as held, or full', (_, current, shown) => {
+        const s = decodeTimeSplitters2Snapshot({
+            ...inStage,
+            objectiveStatuses: [5],
+            objectiveProgress: { obj_0: { current, target: 4 } },
+        });
+        expect(s).not.toBeNull();
+        expect(s.objectives['obj_0']).toBe('complete');
+        expect(s.objectiveProgress).toEqual({ obj_0: shown });
+    });
+
     it("PLAYER-04: show an objective's count past its target as the game holds it", () => {
         const s = decodeTimeSplitters2Snapshot({
             ...inStage,

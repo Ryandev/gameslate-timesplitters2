@@ -6,7 +6,7 @@ import { buildPlugin } from '@gameslate/sdk/build';
 import { inspectPlugin, loadQuickJs, readPluginManifest } from '@gameslate/sdk/host';
 import type { GameMemory } from '@gameslate/sdk/plugin';
 import { expect, it } from 'vitest';
-import { TS2_OFFSETS as O } from './timesplitters-2/offsets.js';
+import { TS2_OBJECTIVE_PROGRESS_SPECS, TS2_OFFSETS as O } from './timesplitters-2/offsets.js';
 import { timeSplitters2Plugin } from './timesplitters-2/source.js';
 
 /*
@@ -170,16 +170,35 @@ it('builds, passes the core checks, and decodes in the sandbox exactly as native
 }, BUILD_AND_SANDBOX_TIMEOUT_MS);
 
 /* PLAYER-04 (decided 2026-12-17): a hacked game's values are read as the game holds them */
+/* Chicago's whisky barrels (obj_0), read where the offsets table says */
+function chicagoBarrels() {
+    const spec = TS2_OBJECTIVE_PROGRESS_SPECS[20]?.find(p => p.objId === 'obj_0');
+    if (spec?.kind !== 'direct' || spec.tgtRva === undefined) throw new Error('no barrel count');
+    return { curRva: spec.curRva, tgtRva: spec.tgtRva };
+}
+
 it('PLAYER-04: reads health and a count past full as the game holds them', () => {
     const p = chicagoFake();
     p.f32(at(PLAYER_ENTITY, O.entity.health), 250);
-    p.i32(rva(0x3f27344), 7);
+    p.i32(rva(chicagoBarrels().curRva), 7);
     const state = timeSplitters2Plugin.createSession(p.memory)?.poll();
     expect(state).not.toBeNull();
     expect(state).toMatchObject({
         counters: { healthPct: 250, shieldPct: 25 },
         objectiveProgress: { obj_0: { current: 7, target: 4 } },
     });
+});
+
+it('PLAYER-04: leaves out only the progress of a count below 0', () => {
+    const p = chicagoFake();
+    const { curRva, tgtRva } = chicagoBarrels();
+    p.i32(rva(tgtRva), 4);
+    p.i32(rva(curRva), -1);
+    const state = timeSplitters2Plugin.createSession(p.memory)?.poll();
+    expect(state).not.toBeNull();
+    expect(state?.objectiveProgress ?? {}).not.toHaveProperty('obj_0');
+    expect(state?.counters).toEqual({ healthPct: 80, shieldPct: 25 });
+    expect(state?.locationId).toBe('chicago');
 });
 
 it('attaches only to the build its offsets were verified against', () => {
