@@ -145,13 +145,20 @@ function objectiveStatus(raw: number): ObjectiveStatus {
     return 'incomplete';
 }
 
-/* Clamps counted progress to its target; a completed objective shows as full. */
+/*
+ * Counted progress as the game holds it, past its target too (fail-loud.md, "The game's own
+ * value", decided 2026-12-17); a completed objective shows as full. A count below 0 is one the
+ * progress field can't hold, so that objective's progress alone is left out.
+ */
 function normalizedProgress(
     progress: Record<string, ObjectiveProgress> | undefined,
     objectives: Record<string, ObjectiveStatus>,
 ): Record<string, ObjectiveProgress> | undefined {
     const valid = Object.entries(progress ?? {}).filter(
-        ([, p]) => p.target > 0 && p.target <= MAX_PROGRESS_TARGET,
+        ([id, p]) =>
+            p.target > 0 &&
+            p.target <= MAX_PROGRESS_TARGET &&
+            (objectives[id] === 'complete' || p.current >= 0),
     );
     if (valid.length === 0) return undefined;
     return Object.fromEntries(
@@ -161,7 +168,7 @@ function normalizedProgress(
                 current:
                     objectives[id] === 'complete'
                         ? p.target
-                        : Math.max(0, Math.min(p.target, Math.floor(p.current))),
+                        : Math.floor(p.current),
                 target: Math.floor(p.target),
             },
         ]),
@@ -182,10 +189,9 @@ function flagsFor(
     };
 }
 
-const clampUnit = (v: number): number => Math.max(0, Math.min(1, round(v, 2)));
-
+/* Not cut to 0..1: health past its maximum (a cheat, a mod) shows as the game holds it. */
 const fraction = (value: number | null, max: number | null): number | undefined =>
-    value !== null && max !== null && max > 0 ? clampUnit(value / max) : undefined;
+    value !== null && max !== null && max > 0 ? round(value / max, 2) : undefined;
 
 /* Health and shield bars, each only when it was read in the player's own run: unknown, not full or empty. */
 function metersFor(

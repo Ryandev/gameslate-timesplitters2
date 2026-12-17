@@ -272,7 +272,7 @@ function readObjectiveProgress(
         if (current === null || target === null || target <= 0 || target > MAX_PROGRESS_TARGET)
             continue;
         out ??= {};
-        out[spec.objId] = { current: Math.max(0, Math.min(target, current)), target };
+        out[spec.objId] = { current, target };
     }
     return out;
 }

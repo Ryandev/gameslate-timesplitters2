@@ -95,3 +95,23 @@ describe('the health and shield bars', () => {
         expect(noHealth.counters).toEqual({ shieldPct: 0 });
     });
 });
+
+/* fail-loud.md, "The game's own value" (decided 2026-12-17) */
+describe("a hacked game's values", () => {
+    it('PLAYER-04: show a bar past full as the game holds it', () => {
+        const s = decodeTimeSplitters2Snapshot({ ...inStage, health: 250, armor: 300 });
+        expect(s).not.toBeNull();
+        expect(s.counters).toEqual({ healthPct: 250, shieldPct: 300 });
+    });
+
+    it("PLAYER-04: show an objective's count past its target as the game holds it", () => {
+        const s = decodeTimeSplitters2Snapshot({
+            ...inStage,
+            objectiveStatuses: [0, 0],
+            objectiveProgress: { obj_0: { current: 7, target: 4 }, obj_1: { current: -1, target: 4 } },
+        });
+        expect(s).not.toBeNull();
+        expect(s.objectiveProgress).toEqual({ obj_0: { current: 7, target: 4 } });
+        expect(s.counters).toEqual({ healthPct: 80, shieldPct: 0 });
+    });
+});

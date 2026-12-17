@@ -12,3 +12,8 @@ Unread is not empty: what the game didn't let us read is left out, and the app s
   no local player, while a level loads, in a cutscene level, and when they weren't read: never
   100% or 0% by default. A bar that wasn't read is left out on its own. _(found in review,
   2026-12-06: health was sent as full in the front end, and 100%/0% before the player was read)_
+- **PLAYER-04** A bar or an objective's count past what normal play allows (a cheat, a modded game)
+  is shown as the game holds it, never cut to full: health at 250%, 7 of 4 targets. A count below
+  0, which no count can be, leaves that objective's count out and keeps the rest. _(the
+  maintainer, 2026-12-17: "If someone has hacked the game, we should be as authentic to the game
+  memory data as we can")_

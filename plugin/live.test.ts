@@ -169,6 +169,19 @@ it('builds, passes the core checks, and decodes in the sandbox exactly as native
     for (const pack of plugin.live.packs) expect(checkCatalogue(pack.catalogue)).toEqual([]);
 }, BUILD_AND_SANDBOX_TIMEOUT_MS);
 
+/* PLAYER-04 (decided 2026-12-17): a hacked game's values are read as the game holds them */
+it('PLAYER-04: reads health and a count past full as the game holds them', () => {
+    const p = chicagoFake();
+    p.f32(at(PLAYER_ENTITY, O.entity.health), 250);
+    p.i32(rva(0x3f27344), 7);
+    const state = timeSplitters2Plugin.createSession(p.memory)?.poll();
+    expect(state).not.toBeNull();
+    expect(state).toMatchObject({
+        counters: { healthPct: 250, shieldPct: 25 },
+        objectiveProgress: { obj_0: { current: 7, target: 4 } },
+    });
+});
+
 it('attaches only to the build its offsets were verified against', () => {
     const memory = { ...chicagoProcess(), buildId: '0'.repeat(32) };
     expect(timeSplitters2Plugin.createSession(memory)).toBeNull();
