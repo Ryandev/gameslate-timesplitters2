@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { Bytes, checkCatalogue } from '@gameslate/sdk';
+import { Bytes, checkCatalogue, progressCountProblems, spoilerProblems } from '@gameslate/sdk';
 import { buildPlugin } from '@gameslate/sdk/build';
 import { inspectPlugin, loadQuickJs, readPluginManifest } from '@gameslate/sdk/host';
 import type { GameMemory } from '@gameslate/sdk/plugin';
@@ -15,6 +15,12 @@ import { timeSplitters2Plugin } from './timesplitters-2/source.js';
  * for its own work, not a raised global default.
  */
 const BUILD_AND_SANDBOX_TIMEOUT_MS = 30_000;
+/*
+ * A clock that never moves: this test isn't about the sandbox's time budgets, and on the real
+ * clock a load or poll slow on a loaded machine was cut off as over its budget (2026-12-18).
+ * The core holds each budget with its own test. The plugin's code here must end by itself.
+ */
+const stillClock = (): number => 0;
 
 const BUILD_ID = '8a9aa6d976cb69489e87c4330cf86369';
 const MODULE_BASE = 0x140000000n;
@@ -142,6 +148,7 @@ it('builds, passes the core checks, and decodes in the sandbox exactly as native
     const plugin = inspectPlugin(await loadQuickJs(), out, read.manifest, {
         coreVersion: 'test',
         log: () => {},
+        now: stillClock,
     });
     if (typeof plugin === 'string') throw new Error(plugin);
     expect(plugin.warnings).toEqual([]);
@@ -167,6 +174,11 @@ it('builds, passes the core checks, and decodes in the sandbox exactly as native
 
     /* the pack contract: every condition, slot and counter names something the catalogue has */
     for (const pack of plugin.live.packs) expect(checkCatalogue(pack.catalogue)).toEqual([]);
+    /* always-drawn text (a chip, a title) names nothing the pack gates with revealWhen: the
+     * core's spoiler level would hold the gated thing back and the text would give it away */
+    for (const pack of plugin.live.packs) expect(spoilerProblems(pack.catalogue)).toEqual([]);
+    /* design rule 12: a count toward a whole opens the checklist of what's left */
+    for (const pack of plugin.live.packs) expect(progressCountProblems(pack.catalogue)).toEqual([]);
 }, BUILD_AND_SANDBOX_TIMEOUT_MS);
 
 /* PLAYER-04 (decided 2026-12-17): a hacked game's values are read as the game holds them */
