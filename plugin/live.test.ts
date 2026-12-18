@@ -189,6 +189,14 @@ it('PLAYER-04: reads health and a count past full as the game holds them', () =>
     });
 });
 
+it('PLAYER-04: reads a target past 64 as the game holds it', () => {
+    const p = chicagoFake();
+    p.i32(rva(chicagoBarrels().tgtRva), 100);
+    const state = timeSplitters2Plugin.createSession(p.memory)?.poll();
+    expect(state).not.toBeNull();
+    expect(state?.objectiveProgress?.['obj_0']).toEqual({ current: 3, target: 100 });
+});
+
 it('PLAYER-04: leaves out only the progress of a count below 0', () => {
     const p = chicagoFake();
     const { curRva, tgtRva } = chicagoBarrels();

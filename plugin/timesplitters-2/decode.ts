@@ -51,8 +51,6 @@ const SCRIPTED_PLAYER_STATES = new Set([6, 8]);
 /* objective.status values (offsets.ts). */
 const OBJECTIVE_FAILED = 4;
 const OBJECTIVE_COMPLETE = 5;
-/* Counted objectives never have more than this many parts; larger targets are bad reads. */
-export const MAX_PROGRESS_TARGET = 64;
 const MAX_ABS_COORD = 100000;
 const MIN_ARMOR = 0.01;
 const POSITIONED_PHASES = new Set<GamePhase>(['in_stage', 'paused', 'cutscene']);
@@ -149,13 +147,15 @@ function objectiveStatus(raw: number): ObjectiveStatus {
  * Counted progress as the game holds it, past its target too, completed or not (fail-loud.md,
  * "The game's own value", decided 2026-12-17). A count below 0 is one the progress field can't
  * hold: it leaves that objective's progress alone out, completed or not (its status still says
- * done), never the target put in its place (fail-loud.md, "Invent nothing").
+ * done), never the target put in its place (fail-loud.md, "Invent nothing"). So does a target of
+ * 0 or below, which no count can be "of"; a target past what any level sets is the game's, as the
+ * pinned build vouches for the read.
  */
 function normalizedProgress(
     progress: Record<string, ObjectiveProgress> | undefined,
 ): Record<string, ObjectiveProgress> | undefined {
     const valid = Object.entries(progress ?? {}).filter(
-        ([, p]) => p.target > 0 && p.target <= MAX_PROGRESS_TARGET && p.current >= 0,
+        ([, p]) => p.target > 0 && p.current >= 0,
     );
     if (valid.length === 0) return undefined;
     return Object.fromEntries(

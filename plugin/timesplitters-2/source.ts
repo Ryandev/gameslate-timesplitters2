@@ -2,7 +2,7 @@ import type { GamePlugin, GameMemory, PluginSession } from '@gameslate/sdk/plugi
 import { seqlockSample } from '@gameslate/sdk/plugin';
 import type { EnemyActor, ObjectiveProgress } from '@gameslate/sdk';
 import type { TimeSplitters2RawSnapshot } from './decode.js';
-import { decodeTimeSplitters2Snapshot, MAX_PROGRESS_TARGET, MODE_STORY } from './decode.js';
+import { decodeTimeSplitters2Snapshot, MODE_STORY } from './decode.js';
 import { isStoryFriendlyCharacter, MENU_LEVEL_IDS, TS2_CHAR_NAMES } from './ids.js';
 import type { Ts2ProgressSpec } from './offsets.js';
 import { TS2_OBJECTIVE_PROGRESS_SPECS, TS2_OFFSETS as O, TS2_SUPPORTED_BUILDS } from './offsets.js';
@@ -269,8 +269,7 @@ function readObjectiveProgress(
         const v = readProgressValues(mem, spec);
         const target = v?.target ?? null;
         const current = v?.current ?? null;
-        if (current === null || target === null || target <= 0 || target > MAX_PROGRESS_TARGET)
-            continue;
+        if (current === null || target === null || target <= 0) continue;
         out ??= {};
         out[spec.objId] = { current, target };
     }

@@ -142,4 +142,18 @@ describe("a hacked game's values", () => {
         expect(s.objectiveProgress).toEqual({ obj_0: { current: 7, target: 4 } });
         expect(s.counters).toEqual({ healthPct: 80, shieldPct: 0 });
     });
+
+    it.each([
+        ['past 64', 100, { obj_0: { current: 3, target: 100 } }],
+        ['of 0', 0, undefined],
+        ['below 0', -4, undefined],
+    ])("PLAYER-04: show an objective's target %s as the game holds it, or leave out one no count can have", (_, target, shown) => {
+        const s = decodeTimeSplitters2Snapshot({
+            ...inStage,
+            objectiveStatuses: [0],
+            objectiveProgress: { obj_0: { current: 3, target } },
+        });
+        expect(s).not.toBeNull();
+        expect(s.objectiveProgress).toEqual(shown);
+    });
 });
