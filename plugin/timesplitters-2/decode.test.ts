@@ -144,16 +144,18 @@ describe("a hacked game's values", () => {
     });
 
     it.each([
-        ['past 64', 100, { obj_0: { current: 3, target: 100 } }],
-        ['of 0', 0, undefined],
-        ['below 0', -4, undefined],
-    ])("PLAYER-04: show an objective's target %s as the game holds it, or leave out one no count can have", (_, target, shown) => {
+        ['past 64', 100, { obj_0: { current: 3, target: 100 }, obj_1: { current: 2, target: 4 } }],
+        ['of 0', 0, { obj_1: { current: 2, target: 4 } }],
+        ['below 0', -4, { obj_1: { current: 2, target: 4 } }],
+    ])("PLAYER-04: show an objective's target %s as the game holds it, or leave out only that count", (_, target, shown) => {
         const s = decodeTimeSplitters2Snapshot({
             ...inStage,
-            objectiveStatuses: [0],
-            objectiveProgress: { obj_0: { current: 3, target } },
+            objectiveStatuses: [0, 0],
+            objectiveProgress: { obj_0: { current: 3, target }, obj_1: { current: 2, target: 4 } },
         });
         expect(s).not.toBeNull();
         expect(s.objectiveProgress).toEqual(shown);
+        expect(s.counters).toEqual({ healthPct: 80, shieldPct: 0 });
+        expect(s.locationId).toBe('chicago');
     });
 });
