@@ -11,9 +11,11 @@
     "build": "gameslate-plugin build plugin --out dist/timesplitters-2 --tested-with 2.3.0",
     "validate": "gameslate-plugin validate dist/timesplitters-2",
     "support": "gameslate-plugin support plugin --built dist/timesplitters-2",
-    "check": "yarn typecheck && yarn lint:caps && yarn test && yarn build && yarn validate && yarn support",
+    "check": "node tools/wait-for-quiet.mjs -- yarn run check:run",
+    "check:run": "yarn typecheck && yarn lint:caps && yarn test && yarn build && yarn validate && yarn support",
     "audit:deps": "node tools/audit-deps.mjs",
-    "check-and-commit": "node tools/check-and-commit.mjs",
+    "check-and-commit": "node tools/wait-for-quiet.mjs -- node tools/check-and-commit.mjs",
+    "wait-for-quiet": "node tools/wait-for-quiet.mjs",
     "registry:build": "vite-node tools/build-registry.ts",
     "postinstall": "git config core.hooksPath .githooks || true"
   },
