@@ -28,3 +28,4 @@ to TimeSplitters 2 is here.
 | File | Covers |
 |---|---|
 | `player.md` | What the player holds, and their health and shield |
+| `manual.md` | Ref read like the game's manual |

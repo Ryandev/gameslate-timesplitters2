@@ -1,5 +1,6 @@
 import type { CatalogueItem, GamePack } from '@gameslate/sdk';
 import { EMPTY_CATALOGUE, gadgetChips, SHOOTER_METERS } from './catalogue.js';
+import { TS2_MANUAL } from './manual.js';
 
 /*
  * TimeSplitters 2 (the native Win64 port inside Homefront's install, TS2 Redux). Missions and
@@ -18,6 +19,8 @@ const pack: GamePack = {
         ...EMPTY_CATALOGUE,
         items: GADGETS,
         counters: [...SHOOTER_METERS],
+        /* the game's manual (manual.ts; manual.test.ts holds it) */
+        reference: TS2_MANUAL,
         chips: gadgetChips(GADGETS),
         variants: [{ id: 'vanilla', label: 'Story' }],
     },
