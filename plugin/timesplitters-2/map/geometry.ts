@@ -4,6 +4,8 @@ import { extractLoopsFromTris } from './loops.js';
 import type { Point, Triangle2d } from './loops.js';
 import { readPadNodes, readXbrSections } from './pak.js';
 import type { P8ck, Vec3, XbrVertex } from './pak.js';
+import { sceneryGround } from './surface.js';
+import type { Triangle3 } from './surface.js';
 
 /** One rendered section; numbers are already rounded to cm like the original's floats. */
 export interface Room {
@@ -13,6 +15,10 @@ export interface Room {
     maxY: number;
     cx: number;
     cz: number;
+    /** the section's triangles that face up, ceilings and scenery left out: what the map shades */
+    ground: Triangle3[];
+    /** its upright triangles, each wound with its front showing */
+    uprights: Triangle3[];
 }
 
 export interface LevelGeometry {
@@ -32,6 +38,7 @@ const PAD_MARGIN_BELOW_M = 18.0;
 const PAD_MARGIN_ABOVE_M = 22.0;
 const VERTEX_NO_TRI_FLAG = 0x80;
 const MIN_FLOOR_NORMAL_Y = 0.48;
+const MAX_UPRIGHT_NORMAL_Y = 0.35;
 const MIN_NORMAL_LENGTH = 1e-4;
 
 function padEnvelope(nodes: readonly Vec3[]): Envelope {
@@ -52,7 +59,7 @@ function padEnvelope(nodes: readonly Vec3[]): Envelope {
     };
 }
 
-function insideEnvelope(env: Envelope, a: Vec3, b: Vec3, c: Vec3): boolean {
+function insideEnvelope(env: Envelope, [a, b, c]: Triangle3): boolean {
     const cx = (a.x + b.x + c.x) / 3.0;
     const cy = (a.y + b.y + c.y) / 3.0;
     const cz = (a.z + b.z + c.z) / 3.0;
@@ -66,44 +73,65 @@ function insideEnvelope(env: Envelope, a: Vec3, b: Vec3, c: Vec3): boolean {
     );
 }
 
-function isFloor(p0: Vec3, p1: Vec3, p2: Vec3): boolean {
+/* How level a triangle lies: 1 facing straight up, -1 straight down, 0 upright; null for a sliver. */
+function upness([p0, p1, p2]: Triangle3): number | null {
     const [ux, uy, uz] = [p1.x - p0.x, p1.y - p0.y, p1.z - p0.z];
     const [vx, vy, vz] = [p2.x - p0.x, p2.y - p0.y, p2.z - p0.z];
     const nx = uy * vz - uz * vy;
     const ny = uz * vx - ux * vz;
     const nz = ux * vy - uy * vx;
     const ln = Math.sqrt(nx * nx + ny * ny + nz * nz);
-    return ln > MIN_NORMAL_LENGTH && Math.abs(ny / ln) >= MIN_FLOOR_NORMAL_Y;
+    return ln > MIN_NORMAL_LENGTH ? ny / ln : null;
 }
 
-interface FloorTris {
-    tris: Triangle2d[];
-    ys: number[];
-}
-
-function collectFloorTris(meshes: readonly XbrVertex[][], env: Envelope): FloorTris {
-    const out: FloorTris = { tris: [], ys: [] };
-    for (const verts of meshes) {
-        for (let k = 2; k < verts.length; k++) {
-            const [p0, p1, p2] = [verts[k - 2], verts[k - 1], verts[k]];
-            if (p0 === undefined || p1 === undefined || p2 === undefined)
-                throw new Error('unreachable');
-            if ((p2.flags & VERTEX_NO_TRI_FLAG) !== 0) continue;
-            if (!insideEnvelope(env, p0, p1, p2) || !isFloor(p0, p1, p2)) continue;
-            out.tris.push([
-                [p0.x, p0.z],
-                [p1.x, p1.z],
-                [p2.x, p2.z],
-            ]);
-            out.ys.push(p0.y, p1.y, p2.y);
+/** A mesh's strips as triangles, each wound with its front showing. */
+export function stripTriangles(verts: readonly XbrVertex[]): Triangle3[] {
+    const out: Triangle3[] = [];
+    let inStrip = 0;
+    for (let k = 2; k < verts.length; k++) {
+        const [p0, p1, p2] = [verts[k - 2], verts[k - 1], verts[k]];
+        if (p0 === undefined || p1 === undefined || p2 === undefined) throw new Error('unreachable');
+        if ((p2.flags & VERTEX_NO_TRI_FLAG) !== 0) {
+            inStrip = 0;
+            continue;
         }
+        const swapped = (inStrip % 2 === 1) !== p2.flipped;
+        out.push(swapped ? [p1, p0, p2] : [p0, p1, p2]);
+        inStrip += 1;
+    }
+    return out;
+}
+
+interface SectionTris {
+    /** floors and ceilings alike, for the outlines */
+    level: Triangle2d[];
+    ys: number[];
+    ground: Triangle3[];
+    uprights: Triangle3[];
+}
+
+function sortTriangles(meshes: readonly XbrVertex[][], env: Envelope): SectionTris {
+    const out: SectionTris = { level: [], ys: [], ground: [], uprights: [] };
+    for (const t of meshes.flatMap(stripTriangles)) {
+        const up = upness(t);
+        if (up === null || !insideEnvelope(env, t)) continue;
+        if (Math.abs(up) <= MAX_UPRIGHT_NORMAL_Y) out.uprights.push(t);
+        if (up >= MIN_FLOOR_NORMAL_Y) out.ground.push(t);
+        if (Math.abs(up) < MIN_FLOOR_NORMAL_Y) continue;
+        const [p0, p1, p2] = t;
+        out.level.push([
+            [p0.x, p0.z],
+            [p1.x, p1.z],
+            [p2.x, p2.z],
+        ]);
+        out.ys.push(p0.y, p1.y, p2.y);
     }
     return out;
 }
 
 const round2 = (x: number): number => num(pyRound(x, 2));
 
-function roomFromLoops(loops: Point[][], ys: number[]): Room {
+function roomFromLoops(loops: Point[][], { ys, ground, uprights }: SectionTris): Room {
     const sorted = [...ys].sort((a, b) => a - b);
     const rxs = loops.flatMap(lp => lp.map(([x]) => x));
     const rzs = loops.flatMap(lp => lp.map(([, z]) => z));
@@ -114,6 +142,8 @@ function roomFromLoops(loops: Point[][], ys: number[]): Room {
         maxY: round2(sorted[sorted.length - 1] ?? NaN),
         cx: round2(0.5 * (pyMin(rxs) + pyMax(rxs))),
         cz: round2(0.5 * (pyMin(rzs) + pyMax(rzs))),
+        ground,
+        uprights,
     };
 }
 
@@ -127,7 +157,8 @@ export const levelFiles = (levelId: number): { xbr: string; pad: string } => ({
 export function extractStoryLevelGeometry(pak: P8ck, levelId: number): LevelGeometry {
     const files = levelFiles(levelId);
     const xbr = pak.read(files.xbr);
-    const env = padEnvelope(readPadNodes(pak.read(files.pad)));
+    const nodes = readPadNodes(pak.read(files.pad));
+    const env = padEnvelope(nodes);
 
     const rooms = new Map<number, Room>();
     const allRooms: number[] = [];
@@ -135,13 +166,16 @@ export function extractStoryLevelGeometry(pak: P8ck, levelId: number): LevelGeom
     const allZ: number[] = [];
     for (const section of readXbrSections(xbr)) {
         allRooms.push(section.id);
-        const { tris, ys } = collectFloorTris(section.meshes, env);
-        const loops = extractLoopsFromTris(tris);
-        if (loops.length === 0 || ys.length === 0) continue;
-        const room = roomFromLoops(loops, ys);
+        const tris = sortTriangles(section.meshes, env);
+        const loops = extractLoopsFromTris(tris.level);
+        if (loops.length === 0 || tris.ys.length === 0) continue;
+        const room = roomFromLoops(loops, tris);
         for (const lp of loops) for (const [x] of lp) allX.push(x);
         for (const lp of loops) for (const [, z] of lp) allZ.push(z);
         rooms.set(section.id, room);
     }
+    /* over the whole level: a patch of ground runs on through its sections */
+    const scenery = sceneryGround([...rooms.values()].flatMap(r => r.ground), nodes);
+    for (const room of rooms.values()) room.ground = room.ground.filter(t => !scenery.has(t));
     return { bounds: [pyMin(allX), pyMax(allX), pyMin(allZ), pyMax(allZ)], rooms, allRooms };
 }

@@ -141,6 +141,8 @@ export function readPadRecords(bytes: Uint8Array): Map<number, Vec3> {
 
 export interface XbrVertex extends Vec3 {
     flags: number;
+    /** its strip's first triangle is wound the other way: its front is where the back would be */
+    flipped: boolean;
 }
 
 const SECTION_INDEX_STRIDE = 176;
@@ -149,6 +151,9 @@ const MESH_INFO_WORDS = 24;
 /* Mesh-info word index of each mesh's descriptor: MainMesh, then SecondaryMesh. */
 const MESH_BASES = [6, 11] as const;
 const VERTEX_BYTES = 16;
+/* 0 or 1, the same along a strip. Read so, the triangles under the pathing nodes of all ten Story
+ * levels face up and those over them down (measured 2026-12-23, assets.paks.test.ts). */
+const VERTEX_WINDING_OFFSET = 12;
 const VERTEX_FLAGS_OFFSET = 13;
 
 /** Section ids 1..n-1 that have data, each with its strip vertex lists (one per valid mesh). */
@@ -169,6 +174,7 @@ function readMeshVertices(xbr: DataView, vOff: number, nOff: number): XbrVertex[
             y: xbr.getFloat32(o + 4, true),
             z: xbr.getFloat32(o + 8, true),
             flags: xbr.getUint8(o + VERTEX_FLAGS_OFFSET),
+            flipped: xbr.getUint8(o + VERTEX_WINDING_OFFSET) !== 0,
         });
     }
     return verts;

@@ -1,4 +1,5 @@
-import type { FloorplanDrawing, LocationMapConfig, MapLayer } from '@gameslate/sdk';
+import { encodeHeights } from '@gameslate/sdk';
+import type { FloorplanDrawingOutput, FloorplanLayer, LocationMapConfig, MapLayer } from '@gameslate/sdk';
 import { pyRound } from '../py/py.js';
 import { minBy } from '../py/py-math.js';
 import { FLOOR_SPLITS } from '../stages.js';
@@ -6,8 +7,10 @@ import type { FloorSplit, PlacedPin } from '../stages.js';
 import type { LevelGeometry, Room } from './geometry.js';
 import { pickCalibrationLandmarks, pickupLandmarksForFloor, pinLandmarksForFloor } from './landmarks.js';
 import type { PlacedPickup } from './pickups.js';
-import { fitProjection, formatUv, VIEW_H, VIEW_W } from './projection.js';
+import { fitProjection, formatUv, toU, toV, VIEW_H, VIEW_W } from './projection.js';
 import type { Projection } from './projection.js';
+import { groundLookup, groundOutline, wallsOnGround } from './surface.js';
+import type { Segment, Triangle3 } from './surface.js';
 
 interface Cluster {
     split: FloorSplit;
@@ -21,6 +24,11 @@ const GRID_STEP_PX = 75;
 const Y_RANGE_PAD_M = 2.0;
 const HEADING_OFFSET_DEG = 180;
 const HYSTERESIS_MS = 500;
+/*
+ * The height difference where the shaded ground's grey stops changing: a flight of stairs (about
+ * 3 m) is then half the way from the mid grey to the lightest.
+ */
+const HEIGHTS_REACH_M = 20;
 
 const COLOURS = {
     background: '#090d16',
@@ -34,6 +42,10 @@ const COLOURS = {
     ghostStroke: '#1c2a42',
     floorFill: '#13263e',
     floorStroke: '#38bdf8',
+    /* under the shaded ground, whose darkest grey it keeps apart from the page */
+    shadedEdge: '#6e7586',
+    /* a floor above, where nothing lies under it */
+    aboveEdge: '#3a4354',
 };
 
 const ascending = (a: number, b: number): number => a - b;
@@ -88,32 +100,73 @@ function gridPath(): string {
 interface DrawingInput {
     proj: Projection;
     rooms: Map<number, Room>;
+    /** the floor's own sections */
     rIds: readonly number[];
+    /** the height where the next floor up starts */
+    yHi: number;
 }
 
-/** One floor: its sections outlined over the level's other sections, dimmed. */
-export function floorDrawing({ proj, rooms, rIds }: DrawingInput): FloorplanDrawing {
+const linePaths = (proj: Projection, lines: readonly Segment[]): string[] =>
+    lines.length === 0
+        ? []
+        : [lines.map(l => `M${l.map(([x, z]) => formatUv(proj, x, z)).join('L')}`).join('')];
+
+/* The layers an app that shades by height draws from the drawing's heights instead. */
+const asGround = (layers: readonly FloorplanLayer[]): FloorplanLayer[] => layers.map(l => ({ ...l, ground: true }));
+
+/**
+ * One floor. The app shades its ground, and the floors' below, by height relative to the player
+ * (the core's MAP-65 to MAP-92); a floor above is only an outline, so it never hides them. An app
+ * or device that can't shade draws the floor's sections over the level's others, dimmed.
+ */
+export function floorDrawing({ proj, rooms, rIds, yHi }: DrawingInput): FloorplanDrawingOutput {
     const ghostIds = [...rooms.keys()].filter(r => !rIds.includes(r)).sort(ascending);
     const ghosts = loopPaths(proj, rooms, ghostIds);
     const floor = loopPaths(proj, rooms, rIds);
+
+    /* the floor's sections whole; of the others, what lies under the next floor up */
+    const isShown = (r: number, t: Triangle3): boolean => rIds.includes(r) || t.some(p => p.y < yHi);
+    const tagged = [...rooms].flatMap(([r, room]) => room.ground.map(t => ({ t, shown: isShown(r, t) })));
+    const ground = tagged.flatMap(({ t, shown }) => (shown ? [t] : []));
+    const above = tagged.flatMap(({ t, shown }) => (shown ? [] : [t]));
+    const heightsAt = groundLookup(ground);
+    const walls = wallsOnGround([...rooms.values()].flatMap(room => room.uprights), heightsAt);
     return {
         width: VIEW_W,
         height: VIEW_H,
         background: COLOURS.background,
         layers: [
             { stroke: COLOURS.grid, strokeWidth: 1, paths: [gridPath()] },
-            { fill: COLOURS.ghostFill, paths: ghosts },
-            { stroke: COLOURS.ghostStroke, strokeWidth: 1, strokeOpacity: 0.5, paths: ghosts },
-            { fill: COLOURS.floorFill, paths: floor },
-            { stroke: COLOURS.floorStroke, strokeWidth: 1.5, lineCap: 'round', paths: floor },
+            { stroke: COLOURS.aboveEdge, strokeWidth: 1, paths: linePaths(proj, groundOutline(above, heightsAt)) },
+            { stroke: COLOURS.shadedEdge, strokeWidth: 2, lineCap: 'round', paths: linePaths(proj, groundOutline(ground)) },
+            ...asGround([
+                { fill: COLOURS.ghostFill, paths: ghosts },
+                { stroke: COLOURS.ghostStroke, strokeWidth: 1, strokeOpacity: 0.5, paths: ghosts },
+                { fill: COLOURS.floorFill, paths: floor },
+                { stroke: COLOURS.floorStroke, strokeWidth: 1.5, lineCap: 'round', paths: floor },
+            ]),
         ],
+        heights: {
+            data: encodeHeights({
+                triangles: ground.map(t => t.flatMap(p => [toU(proj, p.x), toV(proj, p.z), p.y])),
+                walls: walls.map(({ from, to, bottom, top }) => [
+                    toU(proj, from[0]),
+                    toV(proj, from[1]),
+                    toU(proj, to[0]),
+                    toV(proj, to[1]),
+                    bottom,
+                    top,
+                ]),
+            }),
+            reach: HEIGHTS_REACH_M,
+        },
     };
 }
 
 /** A floor's drawing, by the id it is stored under (`maps/<id>.svg`). */
 export interface FloorFloorplan {
     id: string;
-    drawing: FloorplanDrawing;
+    drawing: FloorplanDrawingOutput;
 }
 
 export interface LevelMap {
@@ -155,7 +208,7 @@ export function levelMap(
     );
     const floorplans = clusters.map(({ split, rIds }) => ({
         id: split.slug,
-        drawing: floorDrawing({ proj, rooms: geom.rooms, rIds }),
+        drawing: floorDrawing({ proj, rooms: geom.rooms, rIds, yHi: split.yHi }),
     }));
     return { floorplans, map: { viewBox: [VIEW_W, VIEW_H], hysteresisMs: HYSTERESIS_MS, layers } };
 }

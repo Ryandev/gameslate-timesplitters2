@@ -61,6 +61,7 @@ panels:
 ## Map
 
 - **Geometry & Camera**: Multi-floor schematic vector floorplans (`1` to `3` vertical layers per Story level) with pan/zoom and two-finger 2D rotation.
+- **Shaded by height** (MAP-03 to MAP-06): ground at the player's height is always the same mid grey, higher ground lighter and lower ground darker, shifting as they climb or drop; the grey stops changing 20 m away, so a flight of stairs (about 3 m) is half of the way. The build hands the app the level's own triangles that face up (`map/surface.ts`), with the walls that stand on them. A floor shows all the ground under the next floor up; ground above that is a thin outline. Large patches of ground no pathing node stands on (cliffs, far terrain) and ceilings are left out. A device that can't shade shows the flat floorplan. Maps built by 0.4.8 or earlier must be rebuilt from the cog.
 - **Live Entities**: Player position (in metres), heading, and room/section ID, plus up to active enemies and Story Mode friendly characters/hostages (`chrPoolPtr`) as live map markers.
 - **Pins**: Story objectives, exits, custom player notes, and each level's weapon, ammo and armour pickups (Weapons, Ammo and Armour in Map Options), each shown only on the difficulties the game places it on (`map/pickups.ts`: the setup's pickup list in the exe, placed by the level's pad file).
 
@@ -86,6 +87,8 @@ panels:
 - **Not shown:** ammo isn't read: the only counters are health and armour, and the inventory is partial (the Story gadgets and the weapons carried).
 - **Not shown:** the map has no wayfinding routes and shows no other players; the AI gets no summary of the live state (front matter: `wayfinding: false`, `rivalsOrPlayers: none`, `stateFacts: false`).
 - **Not shown:** Ref has no Story So Far: the pack reads no save (which missions are beaten), only the mission being played, and a part gated on that would close again in the menu. Nothing in Ref tells more than the opening, and the people Cortez becomes in each era aren't named. A gate that stays open would need a read of which missions the profile has beaten, which no offset in `offsets.ts` maps yet: the game's end-of-mission code shows where the profile keeps it (gameslate-timesplitters2#2), and a PC run must confirm the read before it ships.
+- **Can be wrong:** scenery that joins the ground the player walks on, such as Wild West's cliffs, is drawn as ground. Doors, lifts and other objects aren't in a level's geometry, so ground they make isn't drawn. The shading takes the player's position as their feet; whether the game keeps their feet or their eyes there hasn't been checked on a screen.
+- **Can be wrong:** a section is put on a floor by the middle height of its floors and ceilings together, so a tall hall can count as the floor above (Notre Dame's nave).
 - **Can be wrong:** How to Play gives the PlayStation 2 pad's Classic layout, from the console sources; no source gives the Win64 port's own buttons, and they weren't checked on the PC.
 - **Not supported:** GameCube, PS2 and Xbox builds in an emulator (only the native Win64 port).
 

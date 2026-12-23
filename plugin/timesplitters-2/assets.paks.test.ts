@@ -1,9 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-    AssetOutputSchema,
+    decodeHeights,
     GameManifestSchema,
     HintGraphSchema,
+    isValidAssetOutput,
     mergeLocalManifest,
     selectMapLayer,
     signedTriangleArea2D,
@@ -14,8 +15,10 @@ import { describe, expect, it } from 'vitest';
 import { findLocalEnv } from '../../tools/local-env.mjs';
 import { ts2Extractor } from './assets.js';
 import { openPe } from './exe.js';
-import { levelFiles } from './map/geometry.js';
-import { isP8ck, openP8ck, readPadRecords } from './map/pak.js';
+import { levelFiles, stripTriangles } from './map/geometry.js';
+import { isP8ck, openP8ck, readPadNodes, readPadRecords, readXbrSections } from './map/pak.js';
+import { groundLookup } from './map/surface.js';
+import type { Triangle3 } from './map/surface.js';
 import { readStoryPickups } from './map/pickups.js';
 import { bytesInput } from './fixtures/files.js';
 import { STORY_MISSIONS } from './stages.js';
@@ -58,7 +61,7 @@ function buildAll(inputs: readonly InputFile[]): { outputs: AssetOutput[]; local
     const outputs = list.assets.flatMap(a => extractor.buildAsset(a.id, inputs));
     const local: LocalManifest = { schemaVersion: 1, locations: {} };
     for (const o of outputs) {
-        AssetOutputSchema.parse(o);
+        expect(isValidAssetOutput(o), `${o.kind} ${o.id}`).toBe(true);
         if (o.kind === 'location') local.locations[o.id] = o.location;
     }
     return { outputs, local };
@@ -94,8 +97,8 @@ function expectCalibrated(layer: MapLayer, viewBox: readonly [number, number]): 
     expect(Math.sign(sArea), `Mirrored orientation on ${layer.id}`).toBe(Math.sign(wArea));
 }
 
-/* building all 10 missions from the paks takes seconds (about 12 in a full check), not a budget */
-const WHOLE_BUILD_TIMEOUT_MS = 60_000;
+/* building all 10 missions from the paks took 98 s on a loaded laptop (2026-12-23): room, not a budget */
+const WHOLE_BUILD_TIMEOUT_MS = 300_000;
 
 describe.skipIf(!PAKS_DIR || !EXE)(
     'TimeSplitters 2 maps from the Story paks and exe (needs TS2_PAKS_DIR and TS2_EXE)',
@@ -111,6 +114,15 @@ describe.skipIf(!PAKS_DIR || !EXE)(
         const floorplans = new Set(
             outputs.filter(o => o.kind === 'floorplan').map(o => `${LOCAL_BASE}/maps/${o.id}.svg`),
         );
+
+        for (const o of outputs) {
+            if (o.kind !== 'floorplan') continue;
+            const heights = o.drawing.heights;
+            if (!heights || typeof heights.data === 'number') throw new Error(`no heights for ${o.id}`);
+            const { triangles, walls } = decodeHeights(heights.data);
+            expect(triangles.length, `ground of ${o.id}`).toBeGreaterThan(0);
+            expect(walls.length, `walls of ${o.id}`).toBeGreaterThan(0);
+        }
 
         const mapped = Object.entries(manifest.locations).filter(([, l]) => Boolean(l.map));
         expect(mapped.map(([id]) => id).sort()).toEqual(STORY_MISSIONS.map(m => m.locationId).sort());
@@ -157,6 +169,22 @@ describe.skipIf(!PAKS_DIR || !EXE)(
         const coveredLocs = new Set(hints.hints.flatMap(h => h.locationIds));
         for (const [lid] of mapped) {
             expect(coveredLocs.has(lid), `Mapped TS2 location ${lid} has 0 hints`).toBe(true);
+        }
+    }, WHOLE_BUILD_TIMEOUT_MS);
+
+    it('MAP-05: the strips are wound so that the ground under the pathing nodes faces up', () => {
+        const paks = readInputs(PAKS_DIR ?? '', EXE ?? '').filter(isP8ck).map(openP8ck);
+        for (const m of STORY_MISSIONS) {
+            const { xbr, pad } = levelFiles(m.levelId);
+            const pak = paks.find(p => p.files.has(xbr) && p.files.has(pad));
+            if (!pak) throw new Error(`no pak holds ${xbr}`);
+            const tris = readXbrSections(pak.read(xbr)).flatMap(s => s.meshes.flatMap(stripTriangles));
+            const turn = ([a, b, c]: Triangle3) => (b.z - a.z) * (c.x - a.x) - (b.x - a.x) * (c.z - a.z);
+            const [up, down] = [groundLookup(tris.filter(t => turn(t) > 0)), groundLookup(tris.filter(t => turn(t) < 0))];
+            const nodes = readPadNodes(pak.read(pad));
+            const over = (at: typeof up, n: (typeof nodes)[number]) => at(n.x, n.z).some(y => Math.abs(n.y - y) < 0.3);
+            const only = (a: typeof up, b: typeof up) => nodes.filter(n => over(a, n) && !over(b, n)).length;
+            expect(only(up, down), m.name).toBeGreaterThan(5 * only(down, up));
         }
     }, WHOLE_BUILD_TIMEOUT_MS);
 });

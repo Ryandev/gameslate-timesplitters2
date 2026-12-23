@@ -8,16 +8,20 @@ export interface Square {
     /** [x0, z0, x1, z1] in metres */
     xz: readonly [number, number, number, number];
     y: number;
+    /** a ceiling: its strip is wound the other way */
+    faces?: 'down';
 }
 
 const XBR_HEADER_BYTES = 32;
 const MESH_INFO_BYTES = 144;
 const SECTION_INDEX_STRIDE = 176;
 const VERTEX_BYTES = 16;
+const VERTEX_WINDING_OFFSET = 12;
+const VERTEX_NO_TRIANGLE = 0x80;
 /* the main mesh's vertex start and end, as mesh-info words */
 const MAIN_MESH_START_WORD = 7;
 
-function stripOf({ xz: [x0, z0, x1, z1], y }: Square): Uint8Array {
+function stripOf({ xz: [x0, z0, x1, z1], y, faces }: Square): Uint8Array {
     const corners = [
         [x0, z0],
         [x1, z0],
@@ -30,12 +34,17 @@ function stripOf({ xz: [x0, z0, x1, z1], y }: Square): Uint8Array {
         v.setFloat32(i * VERTEX_BYTES, x ?? 0, true);
         v.setFloat32(i * VERTEX_BYTES + 4, y, true);
         v.setFloat32(i * VERTEX_BYTES + 8, z ?? 0, true);
+        /* a strip's first two vertices make no triangle */
+        b[i * VERTEX_BYTES + VERTEX_WINDING_OFFSET + 1] = i < 2 ? VERTEX_NO_TRIANGLE : 0;
+        /* these corners face down as they are, up when the strip is flipped */
+        b[i * VERTEX_BYTES + VERTEX_WINDING_OFFSET] = faces === 'down' ? 0 : 1;
     });
     return b;
 }
 
-/** An .xbr with sections 1..n, one per entry; `null` is a section with no floor (an empty mesh). */
-export function makeXbr(sections: ReadonlyArray<Square | null>): Uint8Array {
+/** An .xbr with sections 1..n, one per entry, each a square or several; `null` is a section with no
+ * floor (an empty mesh). */
+export function makeXbr(sections: ReadonlyArray<Square | readonly Square[] | null>): Uint8Array {
     const parts: Uint8Array[] = [new Uint8Array(XBR_HEADER_BYTES)];
     let at = XBR_HEADER_BYTES;
     const dataOffsets: number[] = [];
@@ -48,7 +57,7 @@ export function makeXbr(sections: ReadonlyArray<Square | null>): Uint8Array {
             at = doff;
             continue;
         }
-        const strip = stripOf(section);
+        const strip = concat([section].flat().map(stripOf));
         const iv = new DataView(info.buffer);
         iv.setUint32(MAIN_MESH_START_WORD * 4, doff, true);
         iv.setUint32((MAIN_MESH_START_WORD + 1) * 4, doff + strip.length, true);
