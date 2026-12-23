@@ -16,11 +16,11 @@ const PADS: ReadonlyMap<number, Vec3> = new Map([
     [9001, { x: 4, y: 5, z: 6 }],
 ]);
 
-function exeWith(pickups: readonly FixturePickup[], buildId?: string): PeImage {
+function exeWith(pickups: readonly FixturePickup[], buildId?: string, loadout: readonly number[] = LOADOUT): PeImage {
     const pe = openPe(
         bytesInput(
             'TimeSplitters2.exe',
-            makeTs2Exe(l => ({ ...farLists(), ...(l === CHICAGO ? { pickups, loadout: LOADOUT } : {}) }), buildId),
+            makeTs2Exe(l => ({ ...farLists(), ...(l === CHICAGO ? { pickups, loadout } : {}) }), buildId),
         ),
     );
     if (pe === null) throw new Error('fixture is not a PE image');
@@ -58,8 +58,18 @@ describe('readStoryPickups', () => {
         ['a pickup for two players only', { flags: ALL | 0x80000, kind: 2, index: 0, pad: 1000 }],
         ['a pickup on no difficulty', { flags: 0x40000, kind: 2, index: 0, pad: 1000 }],
         ['a weapon past the loadout, which the game skips', { flags: ALL, kind: 2, index: 2, pad: 1000 }],
-    ])('MAP-01: leaves out %s', (_, pickup) => {
-        expect(read([pickup, { flags: ALL, kind: 0x10, index: 0, pad: 1000 }]).map(p => p.id)).toEqual(['pickup_1']);
+        ['an empty loadout slot, which the game skips', { flags: ALL, kind: 2, index: 2, pad: 1000 }, [28, 32, 0]],
+    ])('MAP-01: leaves out %s', (_, pickup, loadout = LOADOUT) => {
+        const pickups = [pickup, { flags: ALL, kind: 0x10, index: 0, pad: 1000 }];
+        expect(readStoryPickups(exeWith(pickups, undefined, loadout), CHICAGO, PADS).map(p => p.id)).toEqual(['pickup_1']);
+    });
+
+    it('refuses a kind no Story setup on this build uses, and a loadout longer than its record', () => {
+        expect(() => read([{ flags: ALL, kind: 8, index: 0, pad: 1000 }])).toThrow("pickup kind 0x8 isn't known");
+        const pickups = [{ flags: ALL, kind: 2, index: 0, pad: 1000 }];
+        expect(() => readStoryPickups(exeWith(pickups, undefined, Array.from({ length: 16 }, () => 1)), CHICAGO, PADS)).toThrow(
+            'lists 16 weapons',
+        );
     });
 
     it('refuses a pad the pad file lacks, and a loadout weapon no item names', () => {

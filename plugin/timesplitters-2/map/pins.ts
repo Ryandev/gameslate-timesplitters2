@@ -42,16 +42,17 @@ const LISTS: Record<PinSource['list'], { field: number; stride: number; position
     points: { field: 0xb0, stride: 40, position: 16 },
 };
 /* a list field: u64 pointer, u32 count */
-const LIST_FIELD_BYTES = 12;
+export const LIST_FIELD_BYTES = 12;
 const POSITION_BYTES = 12;
 const FLAGS_OFFSET = 4;
-const DIFFICULTY_BITS: readonly (readonly [string, number])[] = [
+/* the placement check's difficulty bits (0x14114dcc8), for props, points and pickups */
+export const DIFFICULTY_BITS: readonly (readonly [string, number])[] = [
     ['easy', 0x80],
     ['normal', 0x100],
     ['hard', 0x200],
 ];
 
-const viewOf = (b: Uint8Array): DataView => new DataView(b.buffer, b.byteOffset, b.byteLength);
+export const viewOf = (b: Uint8Array): DataView => new DataView(b.buffer, b.byteOffset, b.byteLength);
 const round1 = (x: number): number => num(pyRound(x, 1));
 
 type Vec = readonly [number, number, number];

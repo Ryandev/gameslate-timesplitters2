@@ -9,10 +9,14 @@ import {
     signedTriangleArea2D,
     worldToMapPoint,
 } from '@gameslate/sdk';
-import type { AssetOutput, LocalManifest, MapLayer, MapLandmark } from '@gameslate/sdk';
+import type { AssetOutput, InputFile, LocalManifest, MapLayer, MapLandmark } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { findLocalEnv } from '../../tools/local-env.mjs';
 import { ts2Extractor } from './assets.js';
+import { openPe } from './exe.js';
+import { levelFiles } from './map/geometry.js';
+import { isP8ck, openP8ck, readPadRecords } from './map/pak.js';
+import { readStoryPickups } from './map/pickups.js';
 import { bytesInput } from './fixtures/files.js';
 import { STORY_MISSIONS } from './stages.js';
 
@@ -27,11 +31,27 @@ const EXE = findLocalEnv('TS2_EXE');
 const REGISTRY_DIR = path.resolve(__dirname, '../registry/games/timesplitters-2');
 const LOCAL_BASE = '/local-assets/timesplitters-2';
 
-function buildAll(dir: string, exe: string): { outputs: AssetOutput[]; local: LocalManifest } {
-    const inputs = [
-        ...fs.readdirSync(dir).map(n => bytesInput(n, new Uint8Array(fs.readFileSync(path.join(dir, n))))),
-        bytesInput('Bin64/TimeSplitters2.exe', new Uint8Array(fs.readFileSync(exe))),
-    ];
+const readInputs = (dir: string, exe: string) => [
+    ...fs.readdirSync(dir).map(n => bytesInput(n, new Uint8Array(fs.readFileSync(path.join(dir, n))))),
+    bytesInput('Bin64/TimeSplitters2.exe', new Uint8Array(fs.readFileSync(exe))),
+];
+
+/* what the reader returns for each mission, from the pak holding its pad file */
+function pickupIdsRead(inputs: readonly InputFile[]): Map<string, string[]> {
+    const pe = inputs.map(openPe).find(p => p !== null);
+    if (!pe) throw new Error('no exe among the inputs');
+    const paks = inputs.filter(isP8ck).map(openP8ck);
+    return new Map(
+        STORY_MISSIONS.map(m => {
+            const name = levelFiles(m.levelId).pad;
+            const pak = paks.find(p => p.files.has(name));
+            if (!pak) throw new Error(`no pak holds ${name}`);
+            return [m.locationId, readStoryPickups(pe, m.levelId, readPadRecords(pak.read(name))).map(p => p.id)];
+        }),
+    );
+}
+
+function buildAll(inputs: readonly InputFile[]): { outputs: AssetOutput[]; local: LocalManifest } {
     const extractor = ts2Extractor();
     const list = extractor.listAssets(inputs, 'folder');
     expect(list.notes).toEqual([]);
@@ -81,7 +101,9 @@ describe.skipIf(!PAKS_DIR || !EXE)(
     'TimeSplitters 2 maps from the Story paks and exe (needs TS2_PAKS_DIR and TS2_EXE)',
     () => {
     it('builds all 10 Story missions into multi-floor maps merged over the registry', () => {
-        const { outputs, local } = buildAll(PAKS_DIR ?? '', EXE ?? '');
+        const inputs = readInputs(PAKS_DIR ?? '', EXE ?? '');
+        const { outputs, local } = buildAll(inputs);
+        const pickupsRead = pickupIdsRead(inputs);
         const committed = GameManifestSchema.parse(
             JSON.parse(fs.readFileSync(path.join(REGISTRY_DIR, 'manifest.json'), 'utf8')),
         );
@@ -111,6 +133,8 @@ describe.skipIf(!PAKS_DIR || !EXE)(
             expect(pickups.some(lm => lm.category === 'weapons'), `weapons on TS2:${locId}`).toBe(true);
             expect(pickups.some(lm => lm.category === 'armour'), `armour on TS2:${locId}`).toBe(true);
             for (const lm of pickups) expect(['weapons', 'ammo', 'armour']).toContain(lm.category);
+            /* every pickup the reader finds lands on one of the level's floors */
+            expect(pickups.map(lm => lm.id).sort()).toEqual([...(pickupsRead.get(locId) ?? [])].sort());
         }
 
         // Multi-floor room-first switching on 1990 Siberia (Dam Crest vs Underground Bio-Lab)
