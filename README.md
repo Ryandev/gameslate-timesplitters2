@@ -20,7 +20,7 @@ and `.claude/rules/` the rules they cite.
 
 | Game | Builds | Map & Layers | Camera | Live on Map | Pins & Wayfind | Inventory & Missions | Ref & AI |
 |---|---|---|---|---|---|---|---|
-| [TimeSplitters 2](plugin/timesplitters-2/README.md) | `8a9aa6d9…` (live) | 2D surfaces · multi-floor | pan/zoom, 2D rotate | player (heading+room), enemies (dots), NPCs (dots) | exits, items, objectives, notes | items (partial)+gear; missions (main) | ref (3), chips, hints, wayfind UI |
+| [TimeSplitters 2](plugin/timesplitters-2/README.md) | `8a9aa6d9…` (live) | 2D surfaces · multi-floor | pan/zoom, 2D rotate | player (heading+room), enemies (dots), NPCs (dots) | exits, items, objectives, wayfind, notes | items (partial)+gear; missions (main) | ref (3), chips, hints, wayfind UI |
 
 <!-- gameslate:support-table:end -->
 
@@ -33,6 +33,8 @@ inside `gamehf2/lsao_cached.pak`) and writes, into local-assets:
 
 - `maps/<floor>.svg`: schematic floor outlines per portal section, traced from each level's `.xbr`
   geometry and bounded by its pathing nodes;
+- `navs/<floor>.json`: each floor's walk graph, from the pathing nodes and links the game's
+  characters walk by, so routes follow the level;
 - `manifest.json`: per Story mission, its floors' rooms, affine, calibration points and pins,
   merged over the committed registry entry. The pins' positions come from the player's
   `TimeSplitters2.exe` (TS2 Redux build `8a9aa6d9…`, in Homefront's `Bin64`): each committed pin

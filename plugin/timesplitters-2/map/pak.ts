@@ -139,6 +139,58 @@ export function readPadRecords(bytes: Uint8Array): Map<number, Vec3> {
     return records;
 }
 
+/** A way between two pathing nodes, by their place in `PadGraph.nodes`. */
+export interface PadLink {
+    from: number;
+    to: number;
+    /** only walked from `from` to `to`: a drop */
+    oneWay: boolean;
+}
+
+/** The pathing nodes a level's characters walk by, and the ways between them. */
+export interface PadGraph {
+    nodes: Vec3[];
+    links: PadLink[];
+}
+
+/*
+ * A link's flags word (+0), as the game's walk from a node to its neighbours tests it: 0x10000 is
+ * a link that may be walked (0x1411d3016; scripts clear and set it, 0x1411d0434 and 0x1411d0420),
+ * and 0x2 one walked only from the node at +4 to the node at +8 (0x1411d3043).
+ */
+const LINK_OPEN = 0x10000;
+const LINK_ONE_WAY = 0x2;
+
+/** The main node table and its links; the extra table's nodes (props' and pickups') have none. */
+export function readPadGraph(bytes: Uint8Array): PadGraph {
+    const pad = viewOf(bytes);
+    const nNodes = pad.getUint32(4, true);
+    const nLinks = pad.getUint32(8, true);
+    const nodes: Vec3[] = [];
+    const indexOf = new Map<number, number>();
+    for (let i = 0; i < nNodes; i++) {
+        const off = PAD_HEADER_BYTES + i * PAD_NODE_BYTES;
+        indexOf.set(pad.getInt32(off, true), nodes.push(readPadNode(pad, off)) - 1);
+    }
+    const nodeOf = (id: number): number => {
+        const index = indexOf.get(id);
+        if (index === undefined) throw new Error(`a pathing link names node ${id}, which isn't there`);
+        return index;
+    };
+    const links: PadLink[] = [];
+    for (let i = 0; i < nLinks; i++) {
+        const off = PAD_HEADER_BYTES + nNodes * PAD_NODE_BYTES + i * PAD_LINK_BYTES;
+        const flags = pad.getUint32(off, true);
+        if ((flags & LINK_OPEN) === 0) continue;
+        links.push({
+            from: nodeOf(pad.getInt32(off + 4, true)),
+            to: nodeOf(pad.getInt32(off + 8, true)),
+            oneWay: (flags & LINK_ONE_WAY) !== 0,
+        });
+    }
+    return { nodes, links };
+}
+
 export interface XbrVertex extends Vec3 {
     flags: number;
 }

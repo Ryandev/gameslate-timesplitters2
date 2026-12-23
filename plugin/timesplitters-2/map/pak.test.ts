@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { bytesInput, concat, latin1, makePak } from '../fixtures/files.js';
-import { isP8ck, openP8ck, readPadNodes, readPadRecords } from './pak.js';
+import { isP8ck, openP8ck, readPadGraph, readPadNodes, readPadRecords } from './pak.js';
 import { makePad } from '../fixtures/level.js';
 
 const text = (b: Uint8Array): string => String.fromCharCode(...b);
@@ -126,5 +126,41 @@ describe('readPadRecords', () => {
         const pad = makePad([[1, 2, 3], [4, 5, 6]]);
         new DataView(pad.buffer).setInt32(12 + 32, 1000, true);
         expect(() => readPadRecords(pad)).toThrow('pad 1000 is in the pad file twice');
+    });
+});
+
+describe('readPadGraph', () => {
+    const NODES = [
+        [1, 2, 3],
+        [4, 5, 6],
+        [7, 8, 9],
+    ] as const;
+
+    it("MAP-02: reads the main table's nodes and the open links, by place, saying which go one way", () => {
+        const pad = makePad(NODES, [[0, 0, 0]], [
+            { from: 1000, to: 1002, flags: 0x10000 },
+            { from: 1002, to: 1001, flags: 0x10002 },
+            /* a door's flag (0x4) and the rest say nothing about the way */
+            { from: 1001, to: 1000, flags: 0x10004 },
+            /* closed: the game's characters don't walk it */
+            { from: 1000, to: 1001, flags: 0x2 },
+        ]);
+        expect(readPadGraph(pad)).toEqual({
+            nodes: [
+                { x: 1, y: 2, z: 3 },
+                { x: 4, y: 5, z: 6 },
+                { x: 7, y: 8, z: 9 },
+            ],
+            links: [
+                { from: 0, to: 2, oneWay: false },
+                { from: 2, to: 1, oneWay: true },
+                { from: 1, to: 0, oneWay: false },
+            ],
+        });
+    });
+
+    it('refuses a link to a node that is not in the main table', () => {
+        const pad = makePad(NODES, [[0, 0, 0]], [{ from: 1000, to: 9001, flags: 0x10000 }]);
+        expect(() => readPadGraph(pad)).toThrow("a pathing link names node 9001, which isn't there");
     });
 });

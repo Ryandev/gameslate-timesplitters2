@@ -29,7 +29,7 @@ map:
     pointsOfInterest: false
     autoHideCollected: false
     customNotes: true
-    wayfinding: false
+    wayfinding: true
 panels:
   vitals: [health, armor]
   inventory:
@@ -55,7 +55,7 @@ panels:
 ## Builds & Asset Extraction
 
 - **Supported Build (`8a9aa6d9…`)**: TimeSplitters 2 native Win64 port inside *Homefront: The Revolution* (with TS2 Redux under Proton), matched by PE build ID and read at verified RVAs (`plugin/timesplitters-2/offsets.ts`).
-- **Map Assets**: built on the player's PC by the asset extractor (`assets.ts`; the cog's build button, or `gameslate extract-assets timesplitters-2`) from their own files: the Story level paks (P8CK `l_<level>_ST.pak`) give one schematic floorplan per floor and the location's layers, rooms, affine and calibration points for each of the 10 Story missions (`siberia`, `chicago`, `notre_dame`, `planet_x`, `neotokyo`, `wild_west`, `atom_smasher`, `aztec_ruins`, `robot_factory`, `space_station`); `TimeSplitters2.exe` (the TS2 Redux build `8a9aa6d9…`, in Homefront's `Bin64`) gives the objective and exit pins' positions and every Story objective's own label, read from each level's setup and the exe's text table (`objective-labels.ts`). The exe alone, with no paks, still gives all 10 missions their objectives' labels (no map). Choose the Homefront folder (its `Bin64` is read too), or the paks and the exe as files.
+- **Map Assets**: built on the player's PC by the asset extractor (`assets.ts`; the cog's build button, or `gameslate extract-assets timesplitters-2`) from their own files: the Story level paks (P8CK `l_<level>_ST.pak`) give one schematic floorplan and one walk graph per floor, and the location's layers, rooms, affine and calibration points for each of the 10 Story missions (`siberia`, `chicago`, `notre_dame`, `planet_x`, `neotokyo`, `wild_west`, `atom_smasher`, `aztec_ruins`, `robot_factory`, `space_station`); `TimeSplitters2.exe` (the TS2 Redux build `8a9aa6d9…`, in Homefront's `Bin64`) gives the objective and exit pins' positions and every Story objective's own label, read from each level's setup and the exe's text table (`objective-labels.ts`). The exe alone, with no paks, still gives all 10 missions their objectives' labels (no map). Choose the Homefront folder (its `Bin64` is read too), or the paks and the exe as files.
 - **Registry (committed)**: location names, objective ids numbered "Objective 1…" (until the player builds, when the exe's labels replace them) with their difficulty rules, pin ids and labels (naming the exe's setup entries they stand on, never positions), item names, chips and our own hints (`tools/registry.ts`, `yarn registry:build`). The local maps merge over it.
 
 ## Map
@@ -63,6 +63,7 @@ panels:
 - **Geometry & Camera**: Multi-floor schematic vector floorplans (`1` to `3` vertical layers per Story level) with pan/zoom and two-finger 2D rotation.
 - **Live Entities**: Player position (in metres), heading, and room/section ID, plus up to active enemies and Story Mode friendly characters/hostages (`chrPoolPtr`) as live map markers.
 - **Pins**: Story objectives, exits, custom player notes, and each level's weapon, ammo and armour pickups (Weapons, Ammo and Armour in Map Options), each shown only on the difficulties the game places it on (`map/pickups.ts`: the setup's pickup list in the exe, placed by the level's pad file).
+- **Wayfinding (MAP-02)**: a route to a pin or a waypoint runs along the lines the game's own characters walk, up and down the floors (`map/nav.ts`: the pathing nodes and links of the level's pad file; `map/walk-cells.ts` gives each node the ground nearest it on foot, round the level's walls). A drop the game's characters only take one way is never routed back up. Building all ten levels takes a few minutes, up to about a minute each.
 
 ## Vitals, Inventory, Missions & Reference
 
@@ -84,11 +85,14 @@ panels:
   `TimeSplitters2.exe` is mapped to the item ids. Building them would need that decrypt step and
   the table first.
 - **Not shown:** ammo isn't read: the only counters are health and armour, and the inventory is partial (the Story gadgets and the weapons carried).
-- **Not shown:** the map has no wayfinding routes and shows no other players; the AI gets no summary of the live state (front matter: `wayfinding: false`, `rivalsOrPlayers: none`, `stateFacts: false`).
+- **Not shown:** the map shows no other players; the AI gets no summary of the live state (front matter: `rivalsOrPlayers: none`, `stateFacts: false`).
+- **Not shown:** maps built by 0.4.8 or earlier have no walk graphs, so their routes are straight lines: build again from the cog.
 - **Not shown:** Ref has no Story So Far: the pack reads no save (which missions are beaten), only the mission being played, and a part gated on that would close again in the menu. Nothing in Ref tells more than the opening, and the people Cortez becomes in each era aren't named. A gate that stays open would need a read of which missions the profile has beaten, which no offset in `offsets.ts` maps yet: the game's end-of-mission code shows where the profile keeps it (gameslate-timesplitters2#2), and a PC run must confirm the read before it ships.
+- **Can be wrong:** a route takes every door and lift as working, so it can lead to a door the mission hasn't opened yet. Where no way joins two places (up a one-way drop, into a part of a level the pathing leaves apart, or to three of Robot Factory's energy nodes) the route is a straight line. One can cut a corner in a narrow spot, and at the foot of a low ledge (up to about 1.5 m) it can start as if you stood on top. No route has been followed in the game on the PC yet.
 - **Can be wrong:** How to Play gives the PlayStation 2 pad's Classic layout, from the console sources; no source gives the Win64 port's own buttons, and they weren't checked on the PC.
 - **Not supported:** GameCube, PS2 and Xbox builds in an emulator (only the native Win64 port).
 
 ## Verification
 
+- Wayfinding, on the ten Story paks and the exe (`assets.paks.test.ts`), 2026-12-23: every floor has its walk graph, the floors' links meet, and every pin but three of Robot Factory's energy nodes stands where a route can end. In a one-off comparison on the same files, few of the pathing links cross the levels' own walls. Not yet followed in the game.
 - Verified live on ChimeraOS under Proton (`Homefront2_Release.exe` / TS2 Redux) and in `yarn ui:demo`.

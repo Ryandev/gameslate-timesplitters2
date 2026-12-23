@@ -62,6 +62,7 @@ it('lists and builds a Story map in the sandbox from a pak and the exe on disk',
         const { outputs } = sandbox.build('timesplitters-2', 'siberia');
         expect(outputs.map(o => `${o.kind}:${o.id}`)).toEqual([
             'floorplan:siberia-main',
+            'nav:siberia-main',
             'location:siberia',
         ]);
         /* MISSIONS-01: the labels are read in the sandbox too */

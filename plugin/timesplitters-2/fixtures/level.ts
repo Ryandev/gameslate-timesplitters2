@@ -8,6 +8,8 @@ export interface Square {
     /** [x0, z0, x1, z1] in metres */
     xz: readonly [number, number, number, number];
     y: number;
+    /** an upright wall this high along the square's z0 side, in the same section */
+    wall?: number;
 }
 
 const XBR_HEADER_BYTES = 32;
@@ -17,18 +19,21 @@ const VERTEX_BYTES = 16;
 /* the main mesh's vertex start and end, as mesh-info words */
 const MAIN_MESH_START_WORD = 7;
 
-function stripOf({ xz: [x0, z0, x1, z1], y }: Square): Uint8Array {
-    const corners = [
-        [x0, z0],
-        [x1, z0],
-        [x0, z1],
-        [x1, z1],
+/* The floor's strip; a wall goes on from it with two more vertices, up from its z0 side. */
+function stripOf({ xz: [x0, z0, x1, z1], y, wall }: Square): Uint8Array {
+    const floor = [
+        [x0, y, z1],
+        [x1, y, z1],
+        [x0, y, z0],
+        [x1, y, z0],
     ];
+    const corners =
+        wall === undefined ? floor : [...floor, [x0, y + wall, z0], [x1, y + wall, z0]];
     const b = new Uint8Array(corners.length * VERTEX_BYTES);
     const v = new DataView(b.buffer);
-    corners.forEach(([x, z], i) => {
+    corners.forEach(([x, up, z], i) => {
         v.setFloat32(i * VERTEX_BYTES, x ?? 0, true);
-        v.setFloat32(i * VERTEX_BYTES + 4, y, true);
+        v.setFloat32(i * VERTEX_BYTES + 4, up ?? 0, true);
         v.setFloat32(i * VERTEX_BYTES + 8, z ?? 0, true);
     });
     return b;
@@ -70,12 +75,32 @@ export const FIRST_EXTRA_PAD_ID = 9001;
 
 type Node = readonly [number, number, number];
 
-/** A pad/data file with these pathing nodes, no links, and these extra-table nodes. */
-export function makePad(nodes: ReadonlyArray<Node>, extra: ReadonlyArray<Node> = []): Uint8Array {
-    const extraOff = 12 + nodes.length * 32;
+/** A link between two nodes by their ids; its flags are the game's (0x10000 open, 0x2 one-way). */
+export interface Link {
+    from: number;
+    to: number;
+    flags: number;
+}
+
+const LINK_BYTES = 20;
+
+/** A pad/data file with these pathing nodes, these extra-table nodes, and these links. */
+export function makePad(
+    nodes: ReadonlyArray<Node>,
+    extra: ReadonlyArray<Node> = [],
+    links: ReadonlyArray<Link> = [],
+): Uint8Array {
+    const linksOff = 12 + nodes.length * 32;
+    const extraOff = linksOff + links.length * LINK_BYTES;
     const b = new Uint8Array(extraOff + (extra.length > 0 ? 4 + extra.length * 32 : 0));
     const v = new DataView(b.buffer);
     v.setUint32(4, nodes.length, true);
+    v.setUint32(8, links.length, true);
+    links.forEach(({ from, to, flags }, i) => {
+        v.setUint32(linksOff + i * LINK_BYTES, flags, true);
+        v.setInt32(linksOff + i * LINK_BYTES + 4, from, true);
+        v.setInt32(linksOff + i * LINK_BYTES + 8, to, true);
+    });
     const put = (at: number, id: number, [x, y, z]: Node) => {
         v.setInt32(at, id, true);
         v.setFloat32(at + 12, x, true);
@@ -94,9 +119,10 @@ export function makeLevelPak(
     sections: ReadonlyArray<Square | null>,
     nodes: ReadonlyArray<Node>,
     extraNodes: ReadonlyArray<Node> = [],
+    links: ReadonlyArray<Link> = [],
 ): Uint8Array {
     return makePak([
         [`bg/level${levelId}/level${levelId}.xbr`, makeXbr(sections)],
-        [`pad/data/level${levelId}.raw`, makePad(nodes, extraNodes)],
+        [`pad/data/level${levelId}.raw`, makePad(nodes, extraNodes, links)],
     ]);
 }

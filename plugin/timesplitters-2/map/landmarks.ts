@@ -111,7 +111,7 @@ export interface FloorBand {
 }
 
 /* The band containing y, else the nearest band edge; ties go to the first band. */
-function floorForY(bands: readonly FloorBand[], y: number): FloorBand {
+export function floorForY(bands: readonly FloorBand[], y: number): FloorBand {
     return minBy(bands, b =>
         b.yLo <= y && y < b.yHi ? 0.0 : Math.min(Math.abs(y - b.yLo), Math.abs(y - b.yHi)),
     );

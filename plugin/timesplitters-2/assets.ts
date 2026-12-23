@@ -3,19 +3,21 @@ import type { AssetExtractor } from '@gameslate/sdk/plugin';
 import { openPe } from './exe.js';
 import type { PeImage } from './exe.js';
 import { levelMap } from './map/floorplan.js';
-import { extractStoryLevelGeometry, levelFiles } from './map/geometry.js';
-import { isP8ck, openP8ck, readPadRecords } from './map/pak.js';
+import { extractStoryLevelGeometry, extractStoryLevelGround, levelFiles } from './map/geometry.js';
+import { levelNavGraphs } from './map/nav.js';
+import { isP8ck, openP8ck, readPadGraph, readPadRecords } from './map/pak.js';
 import { readStoryPickups } from './map/pickups.js';
 import type { P8ck } from './map/pak.js';
 import { PINS_BUILD_ID, readStoryPins } from './map/pins.js';
 import { readObjectiveLabels } from './objective-labels.js';
-import { STORY_MISSIONS } from './stages.js';
+import { getFloorSplits, STORY_MISSIONS } from './stages.js';
 import type { StoryMission } from './stages.js';
 
 /*
  * TimeSplitters 2's Story maps, built on the player's PC from their own files: the Story level
  * paks (P8CK, `l_<level>_ST.pak`) give one floorplan per floor, traced from each level's .xbr
- * floor geometry and bounded by its pathing nodes; TimeSplitters2.exe gives the pins' positions
+ * floor geometry and bounded by its pathing nodes, and one walk graph per floor, from those nodes
+ * and the links the game's characters walk between them; TimeSplitters2.exe gives the pins' positions
  * and the objectives' own labels, which replace the registry's numbered ones ("Objective 1"). The
  * exe alone still gives each mission its labels, as a location with no map: most players have no
  * extracted paks (README, Limitations).
@@ -134,11 +136,24 @@ export function ts2Extractor(): AssetExtractor {
             if (holder === undefined) return [{ kind: 'location', id, location: named }];
             const geom = extractStoryLevelGeometry(holder.pak, mission.levelId);
             const pins = readStoryPins(pe, mission.levelId);
-            const pads = readPadRecords(holder.pak.read(levelFiles(mission.levelId).pad));
+            const padFile = holder.pak.read(levelFiles(mission.levelId).pad);
+            const pads = readPadRecords(padFile);
             const pickups = readStoryPickups(pe, mission.levelId, pads);
             const { floorplans, map } = levelMap(mission.levelId, geom, pins, pickups);
+            const graphs = levelNavGraphs({
+                pad: readPadGraph(padFile),
+                ground: extractStoryLevelGround(holder.pak, mission.levelId),
+                layers: map.layers,
+                bands: getFloorSplits(mission.levelId),
+                pins: map.layers.flatMap(l =>
+                    l.landmarks
+                        .filter(lm => lm.kind !== 'calibration')
+                        .map(lm => ({ layer: l.id, world: lm.world })),
+                ),
+            });
             return [
                 ...floorplans.map((f): AssetOutput => ({ kind: 'floorplan', ...f })),
+                ...Object.entries(graphs).map(([layer, graph]): AssetOutput => ({ kind: 'nav', id: layer, graph })),
                 { kind: 'location', id, location: { ...named, map } },
             ];
         },

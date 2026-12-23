@@ -1,12 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { AssetOutputSchema, GameManifestSchema, LocationMetaSchema, mergeLocalAssets } from '@gameslate/sdk';
+import { AssetOutputSchema, GameManifestSchema, LocationMetaSchema, mergeLocalAssets, navGraphProblems } from '@gameslate/sdk';
 import type { AssetOutput, FloorplanDrawing, InputFile } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { NO_EXE_NOTE, NO_PAKS_NOTE, ts2Extractor } from './assets.js';
 import { farLists, makeTs2Exe } from './fixtures/exe.js';
 import { bytesInput, latin1, makePak } from './fixtures/files.js';
-import { makeLevelPak, makeXbr } from './fixtures/level.js';
+import { FIRST_PAD_ID, makeLevelPak, makeXbr } from './fixtures/level.js';
 import type { Square } from './fixtures/level.js';
 import { STORY_MISSIONS } from './stages.js';
 
@@ -28,8 +28,12 @@ const NODES = [
     [30, 30, 30],
 ] as const;
 
+/* the two nodes are joined, so their floors' walk graphs are too */
 const siberiaPak = (name = 'l_35_ST.pak'): InputFile =>
-    bytesInput(name, makeLevelPak(SIBERIA, SECTIONS, NODES));
+    bytesInput(
+        name,
+        makeLevelPak(SIBERIA, SECTIONS, NODES, [], [{ from: FIRST_PAD_ID, to: FIRST_PAD_ID + 1, flags: 0x10000 }]),
+    );
 
 /* The exe with Siberia's Comms Dish (props[19]) on the main floor and every other entry far away. */
 const ts2Exe = (name = 'Bin64/TimeSplitters2.exe', buildId?: string): InputFile =>
@@ -135,6 +139,8 @@ describe('ts2Extractor.buildAsset', () => {
         expect(outputs.map(o => `${o.kind}:${o.id}`)).toEqual([
             'floorplan:siberia-upper',
             'floorplan:siberia-main',
+            'nav:siberia-upper',
+            'nav:siberia-main',
             'location:siberia',
         ]);
         const { location } = locationOf(outputs);
@@ -143,6 +149,18 @@ describe('ts2Extractor.buildAsset', () => {
             'maps/siberia-upper.svg',
             'maps/siberia-main.svg',
         ]);
+    });
+
+    it('MAP-02: each floor comes with its walk graph, joined where the nodes are linked across floors', () => {
+        const graphs = Object.fromEntries(outputs.flatMap(o => (o.kind === 'nav' ? [[o.id, o.graph]] : [])));
+        expect(navGraphProblems(graphs)).toEqual([]);
+        /* the ways off a floor: by the middle of the link between the nodes, up and down */
+        const off = (id: string) =>
+            graphs[id]?.links.flatMap(l => (l.toLayer ? [{ to: l.toLayer, at: l.a }] : []));
+        expect(new Set(off('siberia-main')?.map(l => l.to))).toEqual(new Set(['siberia-upper']));
+        expect(new Set(off('siberia-upper')?.map(l => l.to))).toEqual(new Set(['siberia-main']));
+        expect(off('siberia-main')).toContainEqual({ to: 'siberia-upper', at: [15, 10] });
+        expect(off('siberia-upper')).toContainEqual({ to: 'siberia-main', at: [15, 10] });
     });
 
     it("MISSIONS-01: carries the mission name and its objectives, labelled from the exe with the registry's rules", () => {

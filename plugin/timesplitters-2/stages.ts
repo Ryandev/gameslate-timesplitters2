@@ -743,6 +743,13 @@ export const FLOOR_SPLITS: ReadonlyMap<number, readonly FloorSplit[]> = new Map<
     ],
 ]);
 
+/** A Story level's floors, by the heights that part them. */
+export function getFloorSplits(levelId: number): readonly FloorSplit[] {
+    const splits = FLOOR_SPLITS.get(levelId);
+    if (splits === undefined) throw new Error(`No FLOOR_SPLITS for level ${levelId}`);
+    return splits;
+}
+
 export const STORY_MISSIONS: readonly StoryMission[] = [
     {
         levelId: 35,

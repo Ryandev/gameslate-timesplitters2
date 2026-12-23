@@ -4,6 +4,7 @@ import { extractLoopsFromTris } from './loops.js';
 import type { Point, Triangle2d } from './loops.js';
 import { readPadNodes, readXbrSections } from './pak.js';
 import type { P8ck, Vec3, XbrVertex } from './pak.js';
+import type { SectionGround, Triangle3d } from './walk-cells.js';
 
 /** One rendered section; numbers are already rounded to cm like the original's floats. */
 export interface Room {
@@ -76,6 +77,19 @@ function isFloor(p0: Vec3, p1: Vec3, p2: Vec3): boolean {
     return ln > MIN_NORMAL_LENGTH && Math.abs(ny / ln) >= MIN_FLOOR_NORMAL_Y;
 }
 
+/* A mesh's strips as triangles, those inside the level's walkable box. */
+function* stripTriangles(meshes: readonly XbrVertex[][], env: Envelope): Generator<Triangle3d> {
+    for (const verts of meshes) {
+        for (let k = 2; k < verts.length; k++) {
+            const [p0, p1, p2] = [verts[k - 2], verts[k - 1], verts[k]];
+            if (p0 === undefined || p1 === undefined || p2 === undefined)
+                throw new Error('unreachable');
+            if ((p2.flags & VERTEX_NO_TRI_FLAG) !== 0) continue;
+            if (insideEnvelope(env, p0, p1, p2)) yield [p0, p1, p2];
+        }
+    }
+}
+
 interface FloorTris {
     tris: Triangle2d[];
     ys: number[];
@@ -83,20 +97,14 @@ interface FloorTris {
 
 function collectFloorTris(meshes: readonly XbrVertex[][], env: Envelope): FloorTris {
     const out: FloorTris = { tris: [], ys: [] };
-    for (const verts of meshes) {
-        for (let k = 2; k < verts.length; k++) {
-            const [p0, p1, p2] = [verts[k - 2], verts[k - 1], verts[k]];
-            if (p0 === undefined || p1 === undefined || p2 === undefined)
-                throw new Error('unreachable');
-            if ((p2.flags & VERTEX_NO_TRI_FLAG) !== 0) continue;
-            if (!insideEnvelope(env, p0, p1, p2) || !isFloor(p0, p1, p2)) continue;
-            out.tris.push([
-                [p0.x, p0.z],
-                [p1.x, p1.z],
-                [p2.x, p2.z],
-            ]);
-            out.ys.push(p0.y, p1.y, p2.y);
-        }
+    for (const [p0, p1, p2] of stripTriangles(meshes, env)) {
+        if (!isFloor(p0, p1, p2)) continue;
+        out.tris.push([
+            [p0.x, p0.z],
+            [p1.x, p1.z],
+            [p2.x, p2.z],
+        ]);
+        out.ys.push(p0.y, p1.y, p2.y);
     }
     return out;
 }
@@ -144,4 +152,18 @@ export function extractStoryLevelGeometry(pak: P8ck, levelId: number): LevelGeom
         rooms.set(section.id, room);
     }
     return { bounds: [pyMin(allX), pyMax(allX), pyMin(allZ), pyMax(allZ)], rooms, allRooms };
+}
+
+/** Each section's floors and walls, for finding what ground a pathing node's walk reaches. */
+export function extractStoryLevelGround(pak: P8ck, levelId: number): SectionGround[] {
+    const files = levelFiles(levelId);
+    const env = padEnvelope(readPadNodes(pak.read(files.pad)));
+    return readXbrSections(pak.read(files.xbr)).map(({ id, meshes }) => {
+        const tris = [...stripTriangles(meshes, env)];
+        return {
+            section: id,
+            floors: tris.filter(([a, b, c]) => isFloor(a, b, c)),
+            walls: tris.filter(([a, b, c]) => !isFloor(a, b, c)),
+        };
+    });
 }

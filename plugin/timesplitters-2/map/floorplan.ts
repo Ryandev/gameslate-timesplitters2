@@ -1,7 +1,7 @@
 import type { FloorplanDrawing, LocationMapConfig, MapLayer } from '@gameslate/sdk';
 import { pyRound } from '../py/py.js';
 import { minBy } from '../py/py-math.js';
-import { FLOOR_SPLITS } from '../stages.js';
+import { getFloorSplits } from '../stages.js';
 import type { FloorSplit, PlacedPin } from '../stages.js';
 import type { LevelGeometry, Room } from './geometry.js';
 import { pickCalibrationLandmarks, pickupLandmarksForFloor, pinLandmarksForFloor } from './landmarks.js';
@@ -37,12 +37,6 @@ const COLOURS = {
 };
 
 const ascending = (a: number, b: number): number => a - b;
-
-function getSplits(levelId: number): readonly FloorSplit[] {
-    const splits = FLOOR_SPLITS.get(levelId);
-    if (splits === undefined) throw new Error(`No FLOOR_SPLITS for level ${levelId}`);
-    return splits;
-}
 
 function clusterRooms(splits: readonly FloorSplit[], geom: LevelGeometry): Cluster[] {
     const clusters: Cluster[] = [];
@@ -133,7 +127,7 @@ export function levelMap(
 ): LevelMap {
     const proj = fitProjection(geom.bounds);
     const affine: MapLayer['affine'] = [proj.scale, 0.0, proj.tx, 0.0, proj.scale, proj.ty];
-    const splits = getSplits(levelId);
+    const splits = getFloorSplits(levelId);
     const clusters = clusterRooms(splits, geom);
     const layers = clusters.map(
         ({ split, rIds, yRange }, i): MapLayer => ({

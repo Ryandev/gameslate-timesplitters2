@@ -12,6 +12,9 @@ import { readStoryPins } from './pins.js';
  */
 const EXE = findLocalEnv('TS2_EXE');
 
+/* reading the whole 40 MB exe took over vitest's 5 s on a loaded machine (2026-12-23): room, not a budget */
+const READ_EXE_TIMEOUT_MS = 60_000;
+
 describe.skipIf(!EXE)('Story pins from the TS2 Redux exe (needs TS2_EXE)', () => {
     /*
      * Counts per difficulty from walkthroughs: posters 3 Easy / 5 Normal (BellaOnline, Cayene of
@@ -29,7 +32,7 @@ describe.skipIf(!EXE)('Story pins from the TS2 Redux exe (needs TS2_EXE)', () =>
         const pins = readStoryPins(pe, levelId).filter(p => p.id.startsWith(prefix));
         const on = (d: string) => pins.filter(p => p.difficulties?.includes(d) ?? true).length;
         expect([on('easy'), on('normal'), on('hard')]).toEqual(counts);
-    });
+    }, READ_EXE_TIMEOUT_MS);
 
     /*
      * The two pins on points read the points' own difficulty bits: the Time Portal ends the
@@ -41,7 +44,7 @@ describe.skipIf(!EXE)('Story pins from the TS2 Redux exe (needs TS2_EXE)', () =>
         if (pe === null) throw new Error(`${EXE} is not a PE image`);
         expect(readStoryPins(pe, 35).find(p => p.id === 'dam_crest')).not.toHaveProperty('difficulties');
         expect(readStoryPins(pe, 41).find(p => p.id === 'rf_portal')).not.toHaveProperty('difficulties');
-    });
+    }, READ_EXE_TIMEOUT_MS);
 
     it("places every pin of every Story mission within its level's floors", () => {
         const pe = openPe(bytesInput('TimeSplitters2.exe', new Uint8Array(fs.readFileSync(EXE ?? ''))));
@@ -61,5 +64,5 @@ describe.skipIf(!EXE)('Story pins from the TS2 Redux exe (needs TS2_EXE)', () =>
                 expect(Math.hypot(...world), `${locationId}:${id}`).toBeLessThan(2000);
             }
         }
-    });
+    }, READ_EXE_TIMEOUT_MS);
 });
