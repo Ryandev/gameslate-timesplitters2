@@ -184,13 +184,19 @@ describe('ts2Extractor.buildAsset', () => {
         expect(merged.manifest.locations['chicago']?.map).toEqual(registry.locations['chicago']?.map);
     });
 
-    it("refuses an exe whose objective count isn't the registry's", () => {
-        const short = bytesInput(
+    it.each([
+        ['fewer', 1],
+        ['more', 12],
+    ])("refuses an exe that lists %s objectives than the registry", (_, n) => {
+        const exe = bytesInput(
             'TimeSplitters2.exe',
-            makeTs2Exe(levelId => ({ ...farLists(), ...(levelId === 20 ? { objectives: ['Only one'] } : {}) })),
+            makeTs2Exe(levelId => ({
+                ...farLists(),
+                ...(levelId === 20 ? { objectives: Array.from({ length: n }, (_, i) => `Label ${i}`) } : {}),
+            })),
         );
-        expect(() => ts2Extractor().buildAsset('chicago', [short])).toThrow(
-            'Downtown Chicago: the exe lists 1 objectives, the registry 11',
+        expect(() => ts2Extractor().buildAsset('chicago', [exe])).toThrow(
+            `Downtown Chicago: the exe lists ${n} objectives, the registry 11`,
         );
     });
 

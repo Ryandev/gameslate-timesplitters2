@@ -79,13 +79,15 @@ function findExe(inputs: readonly InputFile[]): PeImage | null {
  */
 function labelledObjectives(pe: PeImage, mission: StoryMission): ObjectiveMeta[] {
     const labels = readObjectiveLabels(pe, mission.levelId);
-    return mission.objectives.map(({ id, ...rules }, i) => {
-        const label = labels[i];
-        if (label === undefined || labels.length !== mission.objectives.length) {
-            throw new Error(
-                `${mission.name}: the exe lists ${labels.length} objectives, the registry ${mission.objectives.length}`,
-            );
-        }
+    if (labels.length !== mission.objectives.length) {
+        throw new Error(
+            `${mission.name}: the exe lists ${labels.length} objectives, the registry ${mission.objectives.length}`,
+        );
+    }
+    return labels.map((label, i) => {
+        const objective = mission.objectives[i];
+        if (objective === undefined) throw new Error(`${mission.name}: no objective ${i} in the registry`);
+        const { id, ...rules } = objective;
         return { id, label, ...rules };
     });
 }

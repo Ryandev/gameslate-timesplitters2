@@ -242,6 +242,43 @@ it("PLAYER-05: leaves out a completed objective's count we reckon short of its t
     expect(done?.objectiveProgress).toEqual({ obj_0: { current: 3, target: 4 } });
 });
 
+/* PLAYER-05: every count but a game counter against a game target is ours, one row per kind */
+const reckonedSpecs = Object.entries(TS2_OBJECTIVE_PROGRESS_SPECS).flatMap(([level, specs]) =>
+    specs.filter(s => s.kind !== 'direct').map(s => [`${s.kind} (level ${level} ${s.objId})`, Number(level), s] as const),
+);
+it.each(reckonedSpecs)('PLAYER-05: a %s count short of its target is left out once the objective is complete', (_, level, spec) => {
+    const p = chicagoFake();
+    p.i32(rva(O.rva.currentLevelId), level);
+    p.i32(rva(O.rva.totalObjectivesCount), 12);
+    /* one of two done, read the way the kind reads it */
+    switch (spec.kind) {
+        case 'entityHealthZero': {
+            const [done, left] = [0x20030000n, 0x20031000n];
+            p.i32(rva(spec.countRva), 2);
+            p.ptr(rva(spec.ptrArrayRva), done);
+            p.ptr(rva(spec.ptrArrayRva) + 8n, left);
+            p.f32(at(done, O.entity.health), 0);
+            p.f32(at(left, O.entity.health), 50);
+            break;
+        }
+        case 'totalMinusRem':
+            p.i32(rva(spec.totalRva), 2);
+            p.i32(rva(spec.remRva), 1);
+            break;
+        case 'twoFlags':
+            p.i32(rva(spec.flagARva), 1);
+            p.i32(rva(spec.flagBRva), 0);
+            break;
+    }
+    const index = Number(spec.objId.replace('obj_', ''));
+    const open = timeSplitters2Plugin.createSession(p.memory)?.poll();
+    expect(open?.objectiveProgress?.[spec.objId]).toEqual({ current: 1, target: 2 });
+    p.i32(at(OBJECTIVES, index * O.objective.stride + O.objective.status), 5);
+    const done = timeSplitters2Plugin.createSession(p.memory)?.poll();
+    expect(done?.objectives[spec.objId]).toBe('complete');
+    expect(done?.objectiveProgress ?? {}).not.toHaveProperty(spec.objId);
+});
+
 it('attaches only to the build its offsets were verified against', () => {
     const memory = { ...chicagoProcess(), buildId: '0'.repeat(32) };
     expect(timeSplitters2Plugin.createSession(memory)).toBeNull();

@@ -1,8 +1,9 @@
 import fs from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { findLocalEnv } from '../../tools/local-env.mjs';
 import { CRYSTAL_OBJECTIVE_BY_LEVEL } from './decode.js';
 import { openPe } from './exe.js';
+import type { PeImage } from './exe.js';
 import { bytesInput } from './fixtures/files.js';
 import { readObjectiveLabels } from './objective-labels.js';
 import { STORY_MISSIONS } from './stages.js';
@@ -17,11 +18,15 @@ const EXE = findLocalEnv('TS2_EXE');
 const LABELS_FILE = findLocalEnv('TS2_OBJECTIVE_LABELS');
 
 describe.skipIf(!EXE)("objective labels from the player's exe (needs TS2_EXE)", () => {
-    const pe = openPe(bytesInput('TimeSplitters2.exe', new Uint8Array(fs.readFileSync(EXE ?? ''))));
+    /* opened in the tests, not the describe body: vitest runs a skipped describe's body too */
+    let pe: PeImage | null = null;
+    beforeAll(() => {
+        pe = openPe(bytesInput('TimeSplitters2.exe', new Uint8Array(fs.readFileSync(EXE ?? ''))));
+    });
 
     it.each(STORY_MISSIONS.map(m => [m.locationId, m] as const))('%s', (_, mission) => {
-        expect(pe).not.toBeNull();
-        const labels = readObjectiveLabels(pe!, mission.levelId);
+        if (pe === null) throw new Error('TS2_EXE is not a PE image');
+        const labels = readObjectiveLabels(pe, mission.levelId);
         expect(labels).toHaveLength(mission.objectives.length);
         const crystal = Number(CRYSTAL_OBJECTIVE_BY_LEVEL.get(mission.levelId)?.replace('obj_', ''));
         expect(labels[crystal]).toMatch(/crystal/i);

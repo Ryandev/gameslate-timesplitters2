@@ -22,11 +22,12 @@ const OBJECTIVES_FIELD = 0x130;
 const LIST_FIELD_BYTES = 12;
 const ENGLISH_TEXT_TABLE_VA = 0x1424e2440n;
 const POINTER_BYTES = 8;
-/* the longest objective label is 52 bytes; a label is read in chunks so a short one near the
- * end of its section doesn't read past it */
+/* the longest objective label is 52 bytes; a label is read a chunk at a time, up to a bound, so
+ * a missing terminator stops the read (a label within a chunk of its section's end would be
+ * refused: none of the pinned build's is) */
 const LABEL_CHUNK_BYTES = 64;
 const MAX_LABEL_BYTES = 256;
-/* a text id past this would index beyond the table (about 0x500 entries hold the Story text) */
+/* a sanity bound, not the table's end: about 0x500 entries hold the Story text */
 const MAX_TEXT_ID = 0x4000;
 
 const viewOf = (b: Uint8Array): DataView => new DataView(b.buffer, b.byteOffset, b.byteLength);
