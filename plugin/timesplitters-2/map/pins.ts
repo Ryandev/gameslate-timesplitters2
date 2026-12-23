@@ -10,6 +10,9 @@
  * and the wagon you may simply shoot on Easy (Easy only). A point's flags word (+4) holds the same
  * bits: level load passes each point's +4 to the props' placement check (0x14114ffea, then
  * 0x14114dcc8, which in Story tests 0x80, 0x100 or 0x200 by the difficulty, 0x14114dd6a-dd91).
+ * That check also places an entry whatever its bits under two global modes, and holds back one
+ * with 0x40000 or 0x80000 by the player count; the read takes single-player Story, and no pinned
+ * entry carries those bits.
  */
 import type { PeImage } from '../exe.js';
 import { num, pyRound } from '../py/py.js';

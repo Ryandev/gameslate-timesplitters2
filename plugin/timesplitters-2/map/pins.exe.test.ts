@@ -31,6 +31,18 @@ describe.skipIf(!EXE)('Story pins from the TS2 Redux exe (needs TS2_EXE)', () =>
         expect([on('easy'), on('normal'), on('hard')]).toEqual(counts);
     });
 
+    /*
+     * The two pins on points read the points' own difficulty bits: the Time Portal ends the
+     * mission on every difficulty (the manual's How to Play), and the Dam Crest is gated by its
+     * objective's rule (Normal and Hard), not by the point.
+     */
+    it('reads the pins on points as placed on every difficulty', () => {
+        const pe = openPe(bytesInput('TimeSplitters2.exe', new Uint8Array(fs.readFileSync(EXE ?? ''))));
+        if (pe === null) throw new Error(`${EXE} is not a PE image`);
+        expect(readStoryPins(pe, 35).find(p => p.id === 'dam_crest')).not.toHaveProperty('difficulties');
+        expect(readStoryPins(pe, 41).find(p => p.id === 'rf_portal')).not.toHaveProperty('difficulties');
+    });
+
     it("places every pin of every Story mission within its level's floors", () => {
         const pe = openPe(bytesInput('TimeSplitters2.exe', new Uint8Array(fs.readFileSync(EXE ?? ''))));
         if (pe === null) throw new Error(`${EXE} is not a PE image`);

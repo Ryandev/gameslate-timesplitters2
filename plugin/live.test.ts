@@ -246,7 +246,7 @@ it("PLAYER-05: leaves out a completed objective's count we reckon short of its t
 const reckonedSpecs = Object.entries(TS2_OBJECTIVE_PROGRESS_SPECS).flatMap(([level, specs]) =>
     specs.filter(s => s.kind !== 'direct').map(s => [`${s.kind} (level ${level} ${s.objId})`, Number(level), s] as const),
 );
-it.each(reckonedSpecs)('PLAYER-05: a %s count short of its target is left out once the objective is complete', (_, level, spec) => {
+it.each(reckonedSpecs)('PLAYER-05: the %s count short of its target is left out once the objective is complete', (_, level, spec) => {
     const p = chicagoFake();
     p.i32(rva(O.rva.currentLevelId), level);
     p.i32(rva(O.rva.totalObjectivesCount), 12);
