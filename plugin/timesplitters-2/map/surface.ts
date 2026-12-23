@@ -41,6 +41,11 @@ const SAME_CORNER_M = 0.02;
 /* how far a pathing node hangs over its ground, or sinks in it, at most */
 const NODE_OVER_GROUND_M = 2.5;
 const MIN_SCENERY_M2 = 25;
+/* ground beside a node, at its height, is ground too: a floor piece may meet its neighbour with no
+ * shared corner. Looked for in a ring at each of these distances. */
+const BESIDE_NODE_M = [1, 2, 3, 4];
+const RING_SPOTS = 16;
+const BESIDE_NODE_HEIGHT_M = 1.5;
 
 /* A triangle's height at a spot seen from above, or null when the spot is off it. */
 function heightOn([a, b, c]: Triangle3, x: number, z: number): number | null {
@@ -112,22 +117,33 @@ function patches(ground: readonly Triangle3[]): Triangle3[][] {
     return [...out.values()];
 }
 
-/**
- * The ground scenery is made of: large patches with no pathing node on them, such as the cliffs
- * round a canyon. A small one stays, so a crate in a room is no hole in its floor.
- */
-export function sceneryGround(ground: readonly Triangle3[], nodes: readonly Vec3[]): Set<Triangle3> {
+/* The triangles a pathing node stands on, or that lie beside it at its height. */
+function groundByNodes(ground: readonly Triangle3[], nodes: readonly Vec3[]): Set<Triangle3> {
     const hitsAt = triangleLookup(ground);
-    const stoodOn = new Set(
-        nodes.flatMap(n =>
-            hitsAt(n.x, n.z)
-                .filter(h => Math.abs(n.y - h.y) <= NODE_OVER_GROUND_M)
-                .map(h => h.triangle),
+    const ring = BESIDE_NODE_M.flatMap(r =>
+        Array.from({ length: RING_SPOTS }, (_, i) => (i * 2 * Math.PI) / RING_SPOTS).map(
+            turn => [r * Math.cos(turn), r * Math.sin(turn)] as const,
         ),
     );
+    const near = (n: Vec3, dx: number, dz: number, height: number): Triangle3[] =>
+        hitsAt(n.x + dx, n.z + dz).filter(h => Math.abs(n.y - h.y) <= height).map(h => h.triangle);
+    return new Set(
+        nodes.flatMap(n => [
+            ...near(n, 0, 0, NODE_OVER_GROUND_M),
+            ...ring.flatMap(([dx, dz]) => near(n, dx, dz, BESIDE_NODE_HEIGHT_M)),
+        ]),
+    );
+}
+
+/**
+ * The ground scenery is made of: large patches with no pathing node on them or beside them, such as
+ * the cliffs round a canyon. A small one stays, so a crate in a room is no hole in its floor.
+ */
+export function sceneryGround(ground: readonly Triangle3[], nodes: readonly Vec3[]): Set<Triangle3> {
+    const reached = groundByNodes(ground, nodes);
     return new Set(
         patches(ground)
-            .filter(patch => !patch.some(t => stoodOn.has(t)))
+            .filter(patch => !patch.some(t => reached.has(t)))
             .filter(patch => patch.reduce((sum, t) => sum + areaOf(t), 0) > MIN_SCENERY_M2)
             .flat(),
     );

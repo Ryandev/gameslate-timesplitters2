@@ -13,7 +13,8 @@ What the Story maps pin, built on the player's PC from their own exe and level p
   look, core #291, 2026-12-23)_
 - **MAP-04** Ground from the next floor up is only a thin outline, where nothing lies under it, so it
   never hides the player; a quiet outline of the triangles' own edges lies under the shaded ground.
-- **MAP-05** Ceilings and scenery (a patch over 25 square metres that no pathing node stands on) are
+- **MAP-05** Ceilings and scenery (a patch over 25 square metres with no pathing node on it, or within
+  4 m of it at its height) are
   left out of the shaded ground.
 - **MAP-06** The shaded map draws as walls the upright surfaces that stand at waist height over the
   ground they face: no kerbs, steps or lintels.

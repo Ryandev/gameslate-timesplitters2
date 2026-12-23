@@ -43,6 +43,14 @@ describe('sceneryGround', () => {
         expect(sceneryGround(cliff, [p(101, 6, 1)])).toEqual(new Set());
     });
 
+    it('MAP-05: is not a floor piece beside a node at its height that shares no corner with the ground there', () => {
+        const piece = level(10, 20, 0).map(([a, b, c]): Triangle3 => [p(a.x, a.y, a.z + 1), p(b.x, b.y, b.z + 1), p(c.x, c.y, c.z + 1)]);
+        const raised = piece.map(([a, b, c]): Triangle3 => [p(a.x, 2, a.z), p(b.x, 2, b.z), p(c.x, 2, c.z)]);
+        expect(sceneryGround([...level(0, 10, 0), ...piece], [p(7, 0, 2)])).toEqual(new Set());
+        expect(sceneryGround([...level(0, 10, 0), ...raised], [p(7, 0, 2)])).toEqual(new Set(raised));
+        expect(sceneryGround([...level(0, 10, 0), ...piece], [p(3, 0, 2)])).toEqual(new Set(piece));
+    });
+
     it('MAP-05: is not a small patch, nor ground that joins a patch with a node on it', () => {
         expect(sceneryGround(level(0, 2, 1), [])).toEqual(new Set());
         expect(sceneryGround([...cliff, ...level(110, 120, 5)], [p(101, 5, 1)])).toEqual(new Set());
