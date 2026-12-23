@@ -93,8 +93,10 @@ describe.skipIf(!PAKS_DIR || !EXE)(
         const mapped = Object.entries(manifest.locations).filter(([, l]) => Boolean(l.map));
         expect(mapped.map(([id]) => id).sort()).toEqual(STORY_MISSIONS.map(m => m.locationId).sort());
         for (const [locId, loc] of mapped) {
-            /* the merge keeps the registry's objectives: the paks hold no objective text */
-            expect(loc.objectives).toEqual(committed.locations[locId]?.objectives);
+            /* the exe's labels over the registry's numbered objectives, the ids and rules kept */
+            const unlabelled = (objs: typeof loc.objectives) => objs?.map(({ label: _, ...rest }) => rest);
+            expect(unlabelled(loc.objectives)).toEqual(unlabelled(committed.locations[locId]?.objectives));
+            for (const o of loc.objectives ?? []) expect(o.label).not.toMatch(/^Objective \d+$/);
             for (const layer of loc.map!.layers) {
                 expect(floorplans.has(layer.svg), `Missing ${layer.svg}`).toBe(true);
                 expectCalibrated(layer, loc.map!.viewBox);

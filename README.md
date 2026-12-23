@@ -37,6 +37,8 @@ inside `gamehf2/lsao_cached.pak`) and writes, into local-assets:
   merged over the committed registry entry. The pins' positions come from the player's
   `TimeSplitters2.exe` (TS2 Redux build `8a9aa6d9…`, in Homefront's `Bin64`): each committed pin
   names the setup entries it stands on, never a position.
+- each Story mission's objectives with the game's own labels, read from the same exe's text
+  table, over the registry's numbered ones. The exe alone (no paks) gives these too.
 
 Only players who have extracted the Story paks from `lsao_cached.pak` get a map (the map is
 `partial`; see the game's README).

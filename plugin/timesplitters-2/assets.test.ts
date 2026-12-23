@@ -1,4 +1,6 @@
-import { AssetOutputSchema, LocationMetaSchema } from '@gameslate/sdk';
+import fs from 'node:fs';
+import path from 'node:path';
+import { AssetOutputSchema, GameManifestSchema, LocationMetaSchema, mergeLocalAssets } from '@gameslate/sdk';
 import type { AssetOutput, FloorplanDrawing, InputFile } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { NO_EXE_NOTE, NO_PAKS_NOTE, ts2Extractor } from './assets.js';
@@ -55,7 +57,7 @@ function drawingOf(outputs: AssetOutput[], id: string): FloorplanDrawing {
 const corners = (d: string): string[] => d.replace(/^M|Z$/g, '').split('L');
 
 describe('ts2Extractor.listAssets', () => {
-    it("offers each Story mission whose level is in a pak, and notes the ones it can't find", () => {
+    it("offers each Story mission, a map where its level is in a pak, and notes the paks it can't find", () => {
         const list = ts2Extractor().listAssets(
             [
                 siberiaPak(),
@@ -65,17 +67,28 @@ describe('ts2Extractor.listAssets', () => {
             ],
             'folder',
         );
-        expect(list.assets).toEqual([{ id: 'siberia', label: 'Oblask Dam, Siberia map' }]);
+        expect(list.assets).toHaveLength(STORY_MISSIONS.length);
+        expect(list.assets).toContainEqual({ id: 'siberia', label: 'Oblask Dam, Siberia map' });
+        expect(list.assets).toContainEqual({ id: 'chicago', label: 'Downtown Chicago objectives' });
         expect(list.notes).toHaveLength(STORY_MISSIONS.length - 1);
         expect(list.notes).toContain(
-            'Downtown Chicago: no pak holds level 20 (its Story pak is l_20_ST.pak).',
+            "Downtown Chicago: no pak holds level 20 (its Story pak is l_20_ST.pak), so it gets its objectives' labels but no map.",
         );
     });
 
     it('offers no map from a pak that has the geometry but not the pathing nodes', () => {
         const xbrOnly = makePak([['bg/level35/level35.xbr', makeXbr(SECTIONS)]]);
-        const list = ts2Extractor().listAssets([bytesInput('l_35_ST.pak', xbrOnly)], 'files');
-        expect(list).toEqual({ assets: [], notes: [NO_PAKS_NOTE] });
+        const list = ts2Extractor().listAssets([bytesInput('l_35_ST.pak', xbrOnly), ts2Exe()], 'files');
+        expect(list.notes).toEqual([NO_PAKS_NOTE]);
+        expect(list.assets).toContainEqual({ id: 'siberia', label: 'Oblask Dam, Siberia objectives' });
+    });
+
+    it("MISSIONS-02: offers every mission's objectives from the exe alone, saying where the paks come from", () => {
+        const list = ts2Extractor().listAssets([ts2Exe()], 'folder');
+        expect(list.notes).toEqual([NO_PAKS_NOTE]);
+        expect(list.assets).toEqual(
+            STORY_MISSIONS.map(m => ({ id: m.locationId, label: `${m.name} objectives` })),
+        );
     });
 
     it('asks for the exe when the paks are there but no exe of the TS2 Redux build is', () => {
@@ -87,15 +100,15 @@ describe('ts2Extractor.listAssets', () => {
                 notes: [NO_EXE_NOTE],
             });
         }
-        expect(ts2Extractor().listAssets([siberiaPak(), ts2Exe('game.EXE')], 'files').assets).toEqual(
-            [{ id: 'siberia', label: 'Oblask Dam, Siberia map' }],
+        expect(ts2Extractor().listAssets([siberiaPak(), ts2Exe('game.EXE')], 'files').assets).toContainEqual(
+            { id: 'siberia', label: 'Oblask Dam, Siberia map' },
         );
     });
 
-    it('says where the paks come from when none is among the files', () => {
+    it('says where the paks and the exe come from when neither is among the files', () => {
         expect(ts2Extractor().listAssets([], 'folder')).toEqual({
             assets: [],
-            notes: [NO_PAKS_NOTE],
+            notes: [NO_PAKS_NOTE, NO_EXE_NOTE],
         });
     });
 
@@ -124,11 +137,61 @@ describe('ts2Extractor.buildAsset', () => {
         ]);
     });
 
-    it('carries the mission name and no objectives, so the numbered registry ones stay', () => {
+    it("MISSIONS-01: carries the mission name and its objectives, labelled from the exe with the registry's rules", () => {
         const { location } = locationOf(outputs);
         expect(location.name).toBe('Oblask Dam, Siberia');
         expect(location.act).toBe('1990 · Mission 1');
-        expect(location).not.toHaveProperty('objectives');
+        const siberia = STORY_MISSIONS.find(m => m.levelId === SIBERIA);
+        expect(location.objectives).toEqual(
+            siberia?.objectives.map((o, i) => ({ ...o, label: `Test objective ${i + 1} of level 35` })),
+        );
+        expect(location.objectives?.[3]).toEqual({
+            id: 'obj_3',
+            label: 'Test objective 4 of level 35',
+            minDifficulty: 'normal',
+        });
+    });
+
+    it('MISSIONS-02: builds a mission whose pak is missing as its labelled objectives alone, with no map', () => {
+        const out = ts2Extractor().buildAsset('chicago', [siberiaPak(), ts2Exe()]);
+        for (const o of out) expect(() => AssetOutputSchema.parse(o)).not.toThrow();
+        expect(out.map(o => `${o.kind}:${o.id}`)).toEqual(['location:chicago']);
+        const { location } = locationOf(out);
+        expect(location).not.toHaveProperty('map');
+        expect(location.objectives?.map(o => o.label)).toHaveLength(11);
+        expect(location.objectives?.[5]).toEqual({
+            id: 'obj_5',
+            label: 'Test objective 6 of level 20',
+            difficulties: [],
+        });
+    });
+
+    it('MISSIONS-01: merged over the committed registry, the labels replace the numbered ones and the rules stand', () => {
+        const registry = GameManifestSchema.parse(
+            JSON.parse(
+                fs.readFileSync(path.resolve(__dirname, '../registry/games/timesplitters-2/manifest.json'), 'utf8'),
+            ),
+        );
+        const { location } = locationOf(ts2Extractor().buildAsset('chicago', [ts2Exe()]));
+        const merged = mergeLocalAssets(registry, { schemaVersion: 1, locations: { chicago: location } }, '/local');
+        expect(merged.conflicts).toEqual([]);
+        expect(merged.staleObjectives).toEqual([]);
+        const before = registry.locations['chicago']?.objectives ?? [];
+        const after = merged.manifest.locations['chicago']?.objectives ?? [];
+        expect(before.map(o => o.label)).toContain('Objective 1');
+        expect(after.map(o => o.label)).toEqual(before.map((_, i) => `Test objective ${i + 1} of level 20`));
+        expect(after.map(({ label: _, ...rules }) => rules)).toEqual(before.map(({ label: _, ...rules }) => rules));
+        expect(merged.manifest.locations['chicago']?.map).toEqual(registry.locations['chicago']?.map);
+    });
+
+    it("refuses an exe whose objective count isn't the registry's", () => {
+        const short = bytesInput(
+            'TimeSplitters2.exe',
+            makeTs2Exe(levelId => ({ ...farLists(), ...(levelId === 20 ? { objectives: ['Only one'] } : {}) })),
+        );
+        expect(() => ts2Extractor().buildAsset('chicago', [short])).toThrow(
+            'Downtown Chicago: the exe lists 1 objectives, the registry 11',
+        );
     });
 
     it('groups sections into floors by height; undrawn ones join the floor nearest Y = 0', () => {
@@ -178,12 +241,9 @@ describe('ts2Extractor.buildAsset', () => {
         expect(layers[0]?.landmarks.map(l => l.id)).not.toContain('dish_ant');
     });
 
-    it("refuses a mission it doesn't know, or whose pak or exe isn't among the files", () => {
+    it("refuses a mission it doesn't know, or whose exe isn't among the files", () => {
         expect(() => ts2Extractor().buildAsset('compound', [siberiaPak(), ts2Exe()])).toThrow(
             'no Story mission compound',
-        );
-        expect(() => ts2Extractor().buildAsset('chicago', [siberiaPak(), ts2Exe()])).toThrow(
-            'Downtown Chicago: no pak holds level 20',
         );
         expect(() => ts2Extractor().buildAsset('siberia', [siberiaPak()])).toThrow(NO_EXE_NOTE);
     });

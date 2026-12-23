@@ -31,8 +31,8 @@ describe('openPe', () => {
 
     it('reads data by virtual address through the section table', () => {
         const pe = openPe(exe());
-        /* the RSDS record sits 0x100 into the section at RVA 0x2520000 */
-        expect(String.fromCharCode(...(pe?.readVa(0x142520100n, 4) ?? []))).toBe('RSDS');
+        /* the RSDS record sits 0x100 into the section at RVA 0x24e0000 */
+        expect(String.fromCharCode(...(pe?.readVa(0x1424e0100n, 4) ?? []))).toBe('RSDS');
         expect(() => pe?.readVa(0x140001000n, 4)).toThrow(/not in the image's file data/);
     });
 });

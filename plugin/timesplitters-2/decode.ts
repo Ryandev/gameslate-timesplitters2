@@ -64,7 +64,7 @@ const POSITIONED_PHASES = new Set<GamePhase>(['in_stage', 'paused', 'cutscene'])
 const ACTOR_PHASES = new Set<GamePhase>(['in_stage', 'paused']);
 
 /* The Time Crystal objective of each Story level. */
-const CRYSTAL_OBJECTIVE_BY_LEVEL: ReadonlyMap<number, string> = new Map([
+export const CRYSTAL_OBJECTIVE_BY_LEVEL: ReadonlyMap<number, string> = new Map([
     [35, 'obj_8'],
     [20, 'obj_8'],
     [34, 'obj_4'],

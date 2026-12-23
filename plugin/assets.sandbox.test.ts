@@ -57,12 +57,20 @@ it('lists and builds a Story map in the sandbox from a pak and the exe on disk',
     try {
         expect(sandbox.games()).toEqual(['timesplitters-2']);
         const list = sandbox.list('timesplitters-2', 'folder');
-        expect(list.assets).toEqual([{ id: 'siberia', label: 'Oblask Dam, Siberia map' }]);
+        expect(list.assets).toContainEqual({ id: 'siberia', label: 'Oblask Dam, Siberia map' });
+        expect(list.assets).toContainEqual({ id: 'chicago', label: 'Downtown Chicago objectives' });
         const { outputs } = sandbox.build('timesplitters-2', 'siberia');
         expect(outputs.map(o => `${o.kind}:${o.id}`)).toEqual([
             'floorplan:siberia-main',
             'location:siberia',
         ]);
+        /* MISSIONS-01: the labels are read in the sandbox too */
+        const location = outputs.find(o => o.kind === 'location');
+        expect(location?.kind === 'location' && location.location.objectives?.[0]?.label).toBe(
+            'Test objective 1 of level 35',
+        );
+        const chicago = sandbox.build('timesplitters-2', 'chicago').outputs;
+        expect(chicago.map(o => `${o.kind}:${o.id}`)).toEqual(['location:chicago']);
     } finally {
         sandbox.dispose();
         inputs.close();

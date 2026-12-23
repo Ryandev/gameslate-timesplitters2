@@ -1,9 +1,11 @@
 /*
  * A hand-made TimeSplitters2.exe for tests: a PE32+ image whose one section holds the CodeView
- * record and each Story level's setup at the addresses map/pins.ts reads, with prop and point
- * lists at positions the test chooses.
+ * record, the English text table and each Story level's setup at the addresses map/pins.ts and
+ * objective-labels.ts read, with prop and point lists at positions the test chooses and
+ * objectives whose labels it chooses.
  */
 import { PINS_BUILD_ID, STORY_SETUP_VA } from '../map/pins.js';
+import { STORY_MISSIONS } from '../stages.js';
 
 type Vec = readonly [number, number, number];
 
@@ -12,7 +14,18 @@ export interface SetupLists {
     points: readonly Vec[];
     /** props' flags words by index; a prop not named is on every difficulty */
     propFlags?: Readonly<Record<number, number>>;
+    /**
+     * the setup's objectives: a label (given a text id and written to the text table) or a raw
+     * text id; by default one made-up label per objective the mission lists
+     */
+    objectives?: readonly (string | { textId: number })[];
 }
+
+/* made-up labels, one per objective the registry lists for the level */
+const defaultObjectives = (levelId: number): string[] =>
+    (STORY_MISSIONS.find(m => m.levelId === levelId)?.objectives ?? []).map(
+        (_, i) => `Test objective ${i + 1}\nof level ${levelId}`,
+    );
 
 /* a prop placed on Easy, Normal and Hard */
 const ALL_DIFFICULTIES = 0x380;
@@ -22,12 +35,16 @@ const PE_OFFSET = 0x40;
 const OPT_SIZE = 240;
 const SECTION_TABLE = PE_OFFSET + 24 + OPT_SIZE;
 const RAW_OFFSET = 0x200;
-const SECTION_RVA = 0x2520000;
-const SECTION_BYTES = 0x80000;
+const SECTION_RVA = 0x24e0000;
+const SECTION_BYTES = 0xc0000;
 const DEBUG_RVA = SECTION_RVA;
 const RSDS_RVA = SECTION_RVA + 0x100;
 /* the lists go after the last setup */
 const LISTS_RVA = 0x2578000;
+const TEXT_TABLE_RVA = 0x24e2440;
+const OBJECTIVES_FIELD = 0x130;
+const OBJECTIVE_STRIDE = 0x30;
+const FIRST_TEXT_ID = 0x430;
 
 const hexBytes = (hex: string): number[] => hex.match(/../g)?.map(h => parseInt(h, 16)) ?? [];
 
@@ -82,11 +99,30 @@ export function makeTs2Exe(
         });
         next += vecs.length * stride;
     };
+    let textId = FIRST_TEXT_ID;
+    const writeText = (label: string): number => {
+        const id = textId++;
+        v.setBigUint64(at(TEXT_TABLE_RVA + id * 8), IMAGE_BASE + BigInt(next), true);
+        file.set([...label].map(c => c.charCodeAt(0)), at(next));
+        next += label.length + 1;
+        return id;
+    };
+    const writeObjectives = (setupRva: number, objectives: readonly (string | { textId: number })[]) => {
+        const list = next;
+        next += objectives.length * OBJECTIVE_STRIDE;
+        v.setBigUint64(at(setupRva + OBJECTIVES_FIELD), IMAGE_BASE + BigInt(list), true);
+        v.setUint32(at(setupRva + OBJECTIVES_FIELD + 8), objectives.length, true);
+        objectives.forEach((o, i) => {
+            const id = typeof o === 'string' ? writeText(o) : o.textId;
+            v.setUint32(at(list + i * OBJECTIVE_STRIDE), id, true);
+        });
+    };
     for (const [levelId, va] of STORY_SETUP_VA) {
         const setupRva = Number(va - IMAGE_BASE);
-        const { props, points, propFlags } = lists(levelId);
+        const { props, points, propFlags, objectives } = lists(levelId);
         writeList(setupRva, 0x10, 64, 12, props, i => propFlags?.[i] ?? ALL_DIFFICULTIES);
         writeList(setupRva, 0xb0, 40, 16, points);
+        writeObjectives(setupRva, objectives ?? defaultObjectives(levelId));
     }
     if (next > SECTION_RVA + SECTION_BYTES) throw new Error('fixture lists overflow the section');
     return file;

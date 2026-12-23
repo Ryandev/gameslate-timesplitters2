@@ -1,4 +1,4 @@
-import type { AssetList, AssetOutput, InputFile } from '@gameslate/sdk';
+import type { AssetList, AssetOutput, InputFile, ObjectiveMeta } from '@gameslate/sdk';
 import type { AssetExtractor } from '@gameslate/sdk/plugin';
 import { openPe } from './exe.js';
 import type { PeImage } from './exe.js';
@@ -7,15 +7,17 @@ import { extractStoryLevelGeometry, levelFiles } from './map/geometry.js';
 import { isP8ck, openP8ck } from './map/pak.js';
 import type { P8ck } from './map/pak.js';
 import { PINS_BUILD_ID, readStoryPins } from './map/pins.js';
+import { readObjectiveLabels } from './objective-labels.js';
 import { STORY_MISSIONS } from './stages.js';
 import type { StoryMission } from './stages.js';
 
 /*
  * TimeSplitters 2's Story maps, built on the player's PC from their own files: the Story level
  * paks (P8CK, `l_<level>_ST.pak`) give one floorplan per floor, traced from each level's .xbr
- * floor geometry and bounded by its pathing nodes; TimeSplitters2.exe gives the pins' positions.
- * The paks hold no objective text, so the locations carry no objectives and the registry's
- * numbered ones stay.
+ * floor geometry and bounded by its pathing nodes; TimeSplitters2.exe gives the pins' positions
+ * and the objectives' own labels, which replace the registry's numbered ones ("Objective 1"). The
+ * exe alone still gives each mission its labels, as a location with no map: most players have no
+ * extracted paks (README, Limitations).
  */
 
 const PAK_EXTENSION = /\.pak$/i;
@@ -58,7 +60,7 @@ function storyPaks(paks: readonly StoryPak[]): Map<string, StoryPak> {
 }
 
 const missingNote = (m: StoryMission): string =>
-    `${m.name}: no pak holds level ${m.levelId} (its Story pak is l_${m.levelId}_ST.pak).`;
+    `${m.name}: no pak holds level ${m.levelId} (its Story pak is l_${m.levelId}_ST.pak), so it gets its objectives' labels but no map.`;
 
 /** The exe of the build the pins were read from; null when none of the inputs is. */
 function findExe(inputs: readonly InputFile[]): PeImage | null {
@@ -68,6 +70,24 @@ function findExe(inputs: readonly InputFile[]): PeImage | null {
         if (pe?.buildId === PINS_BUILD_ID) return pe;
     }
     return null;
+}
+
+/*
+ * The mission's objectives with the exe's labels, each keeping the registry's difficulty rules
+ * (the local list replaces the registry's for the location). A count that isn't the registry's
+ * is another layout than the one checked, so it stops the build rather than misname objectives.
+ */
+function labelledObjectives(pe: PeImage, mission: StoryMission): ObjectiveMeta[] {
+    const labels = readObjectiveLabels(pe, mission.levelId);
+    return mission.objectives.map(({ id, ...rules }, i) => {
+        const label = labels[i];
+        if (label === undefined || labels.length !== mission.objectives.length) {
+            throw new Error(
+                `${mission.name}: the exe lists ${labels.length} objectives, the registry ${mission.objectives.length}`,
+            );
+        }
+        return { id, label, ...rules };
+    });
 }
 
 /** One extractor per run: it keeps each pak's directory between missions. */
@@ -86,33 +106,35 @@ export function ts2Extractor(): AssetExtractor {
     return {
         listAssets(inputs): AssetList {
             const found = paksOf(inputs);
-            if (found.size === 0) return { assets: [], notes: [NO_PAKS_NOTE] };
-            if (findExe(inputs) === null) return { assets: [], notes: [NO_EXE_NOTE] };
+            if (findExe(inputs) === null) {
+                return { assets: [], notes: found.size === 0 ? [NO_PAKS_NOTE, NO_EXE_NOTE] : [NO_EXE_NOTE] };
+            }
             return {
-                assets: STORY_MISSIONS.filter(m => found.has(m.locationId)).map(m => ({
+                assets: STORY_MISSIONS.map(m => ({
                     id: m.locationId,
-                    label: `${m.name} map`,
+                    label: found.has(m.locationId) ? `${m.name} map` : `${m.name} objectives`,
                 })),
-                notes: STORY_MISSIONS.filter(m => !found.has(m.locationId)).map(missingNote),
+                notes:
+                    found.size === 0
+                        ? [NO_PAKS_NOTE]
+                        : STORY_MISSIONS.filter(m => !found.has(m.locationId)).map(missingNote),
             };
         },
         buildAsset(id, inputs): AssetOutput[] {
             const mission = STORY_MISSIONS.find(m => m.locationId === id);
             if (mission === undefined) throw new Error(`no Story mission ${id}`);
-            const holder = paksOf(inputs).get(id);
-            if (holder === undefined) throw new Error(missingNote(mission));
             const pe = findExe(inputs);
             if (pe === null) throw new Error(NO_EXE_NOTE);
+            const objectives = labelledObjectives(pe, mission);
+            const named = { name: mission.name, act: mission.act, objectives };
+            const holder = paksOf(inputs).get(id);
+            if (holder === undefined) return [{ kind: 'location', id, location: named }];
             const geom = extractStoryLevelGeometry(holder.pak, mission.levelId);
             const pins = readStoryPins(pe, mission.levelId);
             const { floorplans, map } = levelMap(mission.levelId, geom, pins);
             return [
                 ...floorplans.map((f): AssetOutput => ({ kind: 'floorplan', ...f })),
-                {
-                    kind: 'location',
-                    id,
-                    location: { name: mission.name, act: mission.act, map },
-                },
+                { kind: 'location', id, location: { ...named, map } },
             ];
         },
     };
