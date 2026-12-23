@@ -4,7 +4,8 @@ import { openPe } from './exe.js';
 import type { PeImage } from './exe.js';
 import { levelMap } from './map/floorplan.js';
 import { extractStoryLevelGeometry, levelFiles } from './map/geometry.js';
-import { isP8ck, openP8ck } from './map/pak.js';
+import { isP8ck, openP8ck, readPadRecords } from './map/pak.js';
+import { readStoryPickups } from './map/pickups.js';
 import type { P8ck } from './map/pak.js';
 import { PINS_BUILD_ID, readStoryPins } from './map/pins.js';
 import { readObjectiveLabels } from './objective-labels.js';
@@ -133,7 +134,9 @@ export function ts2Extractor(): AssetExtractor {
             if (holder === undefined) return [{ kind: 'location', id, location: named }];
             const geom = extractStoryLevelGeometry(holder.pak, mission.levelId);
             const pins = readStoryPins(pe, mission.levelId);
-            const { floorplans, map } = levelMap(mission.levelId, geom, pins);
+            const pads = readPadRecords(holder.pak.read(levelFiles(mission.levelId).pad));
+            const pickups = readStoryPickups(pe, mission.levelId, pads);
+            const { floorplans, map } = levelMap(mission.levelId, geom, pins, pickups);
             return [
                 ...floorplans.map((f): AssetOutput => ({ kind: 'floorplan', ...f })),
                 { kind: 'location', id, location: { ...named, map } },

@@ -36,7 +36,15 @@ const ts2Exe = (name = 'Bin64/TimeSplitters2.exe', buildId?: string): InputFile 
     bytesInput(
         name,
         makeTs2Exe(
-            levelId => (levelId === SIBERIA ? farLists({ props: { 19: [4.3, 9, -8.8] } }) : farLists()),
+            levelId =>
+                levelId === SIBERIA
+                    ? {
+                          ...farLists({ props: { 19: [4.3, 9, -8.8] } }),
+                          /* a Silenced Pistol (game weapon 1) on the first pathing node, every difficulty */
+                          loadout: [1],
+                          pickups: [{ flags: 0x380, kind: 2, index: 0, pad: 1000 }],
+                      }
+                    : farLists(),
             buildId,
         ),
     );
@@ -242,8 +250,16 @@ describe('ts2Extractor.buildAsset', () => {
             requiresObjective: 'obj_0',
             spoilerFree: false,
         });
-        /* the other pins sit far outside the drawn level */
-        expect(main?.map(l => l.id)).toEqual(['dish_ant']);
+        /* the other pins sit far outside the drawn level; the pickup stands on its pad */
+        expect(main?.map(l => l.id)).toEqual(['dish_ant', 'pickup_0']);
+        expect(main?.find(l => l.id === 'pickup_0')).toEqual({
+            id: 'pickup_0',
+            label: 'Silenced Pistol',
+            world: [0, 0, -10],
+            kind: 'poi',
+            category: 'weapons',
+            spoilerFree: true,
+        });
         expect(layers[0]?.landmarks.map(l => l.id)).not.toContain('dish_ant');
     });
 

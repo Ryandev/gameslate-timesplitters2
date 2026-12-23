@@ -1,6 +1,7 @@
 import type { CatalogueItem, GamePack } from '@gameslate/sdk';
 import { EMPTY_CATALOGUE, gadgetChips, SHOOTER_METERS } from './catalogue.js';
 import { TS2_MANUAL } from './manual.js';
+import { PIN_CATEGORIES } from './pin-categories.js';
 
 /*
  * TimeSplitters 2 (the native Win64 port inside Homefront's install, TS2 Redux). Missions and
@@ -23,6 +24,12 @@ const pack: GamePack = {
         reference: TS2_MANUAL,
         chips: gadgetChips(GADGETS),
         variants: [{ id: 'vanilla', label: 'Story' }],
+        /* the Story maps' pickups (map/pickups.ts), built on the player's PC */
+        pinCategories: [
+            { id: PIN_CATEGORIES.weapons, label: 'Weapons', shownByDefault: true, icon: 'weapon' },
+            { id: PIN_CATEGORIES.ammo, label: 'Ammo', shownByDefault: true, icon: 'ammo' },
+            { id: PIN_CATEGORIES.armour, label: 'Armour', shownByDefault: true, icon: 'armor' },
+        ],
     },
     /* TS2 positions are already in metres */
     world: { unitsPerMeter: 1 },

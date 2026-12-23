@@ -8,7 +8,7 @@ import { ARCADE_LOCATIONS, STORY_MISSIONS } from '../plugin/timesplitters-2/stag
 import type { Objective } from '../plugin/timesplitters-2/stages.js';
 import { pyJsonDumps } from '../plugin/timesplitters-2/py/py.js';
 import { HINTS } from './data/hints.js';
-import { ITEMS_CATALOG } from './data/items.js';
+import { ITEMS_CATALOG } from '../plugin/timesplitters-2/items.js';
 import { CAPABILITIES, CHIPS, DIFFICULTIES, GAME_ID, TITLE } from './data/manifest.js';
 
 /* `label` second, as the registry manifest has always written it: key order is part of its bytes. */

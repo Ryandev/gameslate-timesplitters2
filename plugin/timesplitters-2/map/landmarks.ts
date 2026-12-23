@@ -2,6 +2,8 @@ import type { Condition, MapLandmark } from '@gameslate/sdk';
 import { num, pyRound } from '../py/py.js';
 import { maxBy, minBy } from '../py/py-math.js';
 import type { PlacedPin } from '../stages.js';
+import { PIN_CATEGORIES } from '../pin-categories.js';
+import type { PickupKind, PlacedPickup } from './pickups.js';
 import type { Room } from './geometry.js';
 import { inBounds, toU, toV } from './projection.js';
 import type { Projection } from './projection.js';
@@ -143,4 +145,35 @@ export function pinLandmarksForFloor(
         });
     }
     return out;
+}
+
+function pickupCategory(kind: PickupKind): { category: string } {
+    switch (kind) {
+        case 'weapon':
+            return { category: PIN_CATEGORIES.weapons };
+        case 'ammo':
+            return { category: PIN_CATEGORIES.ammo };
+        case 'armour':
+            return { category: PIN_CATEGORIES.armour };
+    }
+}
+
+/** Weapon, ammo and armour pickups that fall on this floor and inside the drawable area. */
+export function pickupLandmarksForFloor(
+    proj: Projection,
+    pickups: readonly PlacedPickup[],
+    bands: readonly FloorBand[],
+    slug: string,
+): MapLandmark[] {
+    return pickups
+        .filter(({ world: [wx, wy, wz] }) => inBounds(proj, wx, wz, PIN_MARGIN_PX) && floorForY(bands, wy).slug === slug)
+        .map(p => ({
+            id: p.id,
+            label: p.label,
+            world: worldOf(p.world[0], p.world[1], p.world[2]),
+            kind: 'poi',
+            ...pickupCategory(p.kind),
+            spoilerFree: true,
+            ...(p.difficulties ? { hiddenWhen: hiddenUnlessOn(p.difficulties) } : {}),
+        }));
 }

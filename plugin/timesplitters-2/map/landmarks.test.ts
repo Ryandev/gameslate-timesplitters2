@@ -2,7 +2,8 @@ import { evaluate } from '@gameslate/sdk';
 import type { GameState } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import type { PlacedPin } from '../stages.js';
-import { pinLandmarksForFloor } from './landmarks.js';
+import { pickupLandmarksForFloor, pinLandmarksForFloor } from './landmarks.js';
+import type { PlacedPickup } from './pickups.js';
 import { fitProjection } from './projection.js';
 
 const proj = fitProjection([-100, 100, -100, 100]);
@@ -38,5 +39,44 @@ describe('pinLandmarksForFloor', () => {
         /* only the difficulty is read; the rest of the state is never consulted */
         const state = { difficulty } as GameState;
         expect(evaluate(hiddenWhen, state)).toBe(expected);
+    });
+});
+
+describe('pickupLandmarksForFloor', () => {
+    const pickup = (id: string, kind: PlacedPickup['kind'], world: PlacedPickup['world'], difficulties?: string[]): PlacedPickup => ({
+        id,
+        kind,
+        label: `${kind} label`,
+        world,
+        ...(difficulties ? { difficulties } : {}),
+    });
+    const landmarks = pickupLandmarksForFloor(
+        proj,
+        [
+            pickup('pickup_0', 'weapon', [1, 0, 2]),
+            pickup('pickup_1', 'ammo', [3, 0, 4], ['hard']),
+            pickup('pickup_2', 'armour', [5, 0, 6]),
+            pickup('pickup_3', 'armour', [5, 50, 6]),
+            pickup('pickup_4', 'weapon', [5000, 0, 6]),
+        ],
+        [...bands, { slug: 'upper', yLo: 10, yHi: 90 }],
+        'main',
+    );
+
+    it('MAP-01: pins each pickup on its floor and in the drawing, in its category', () => {
+        expect(landmarks.map(l => [l.id, l.label, l.category, l.kind])).toEqual([
+            ['pickup_0', 'weapon label', 'weapons', 'poi'],
+            ['pickup_1', 'ammo label', 'ammo', 'poi'],
+            ['pickup_2', 'armour label', 'armour', 'poi'],
+        ]);
+        expect(landmarks[0]?.world).toEqual([1, 0, 2]);
+    });
+
+    it('hides a pickup on the difficulties the game leaves it off', () => {
+        expect(landmarks[0]).not.toHaveProperty('hiddenWhen');
+        const hiddenWhen = landmarks[1]?.hiddenWhen;
+        if (!hiddenWhen) throw new Error('pickup_1 has no hiddenWhen');
+        expect(evaluate(hiddenWhen, { difficulty: 'normal' } as GameState)).toBe('met');
+        expect(evaluate(hiddenWhen, { difficulty: 'hard' } as GameState)).toBe('unmet');
     });
 });

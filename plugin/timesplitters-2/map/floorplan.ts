@@ -4,7 +4,8 @@ import { minBy } from '../py/py-math.js';
 import { FLOOR_SPLITS } from '../stages.js';
 import type { FloorSplit, PlacedPin } from '../stages.js';
 import type { LevelGeometry, Room } from './geometry.js';
-import { pickCalibrationLandmarks, pinLandmarksForFloor } from './landmarks.js';
+import { pickCalibrationLandmarks, pickupLandmarksForFloor, pinLandmarksForFloor } from './landmarks.js';
+import type { PlacedPickup } from './pickups.js';
 import { fitProjection, formatUv, VIEW_H, VIEW_W } from './projection.js';
 import type { Projection } from './projection.js';
 
@@ -122,12 +123,13 @@ export interface LevelMap {
 
 /**
  * One schematic drawing per floor of a Story level, and the location's map config naming them,
- * with each pin on the floor its height falls in.
+ * with each pin and pickup on the floor its height falls in.
  */
 export function levelMap(
     levelId: number,
     geom: LevelGeometry,
     pins: readonly PlacedPin[],
+    pickups: readonly PlacedPickup[],
 ): LevelMap {
     const proj = fitProjection(geom.bounds);
     const affine: MapLayer['affine'] = [proj.scale, 0.0, proj.tx, 0.0, proj.scale, proj.ty];
@@ -147,6 +149,7 @@ export function levelMap(
             landmarks: [
                 ...pickCalibrationLandmarks(proj, geom.rooms, rIds),
                 ...pinLandmarksForFloor(proj, pins, splits, split.slug),
+                ...pickupLandmarksForFloor(proj, pickups, splits, split.slug),
             ],
         }),
     );

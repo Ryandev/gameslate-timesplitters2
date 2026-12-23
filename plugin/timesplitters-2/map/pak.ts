@@ -116,6 +116,29 @@ export function readPadNodes(bytes: Uint8Array): Vec3[] {
     return nodes;
 }
 
+/*
+ * Pathing nodes by their own id (+0), as the game finds a setup entry's pad: a binary search on
+ * that id over the main table (0x1411d2804), or over the extra table from 9001 up (0x1411d0258).
+ */
+export function readPadRecords(bytes: Uint8Array): Map<number, Vec3> {
+    const pad = viewOf(bytes);
+    const nNodes = pad.getUint32(4, true);
+    const nLinks = pad.getUint32(8, true);
+    const extraOff = PAD_HEADER_BYTES + nNodes * PAD_NODE_BYTES + nLinks * PAD_LINK_BYTES;
+    const nExtra = extraOff + 4 <= pad.byteLength ? pad.getUint32(extraOff, true) : 0;
+    const offsets = [
+        ...Array.from({ length: nNodes }, (_, i) => PAD_HEADER_BYTES + i * PAD_NODE_BYTES),
+        ...Array.from({ length: nExtra }, (_, i) => extraOff + 4 + i * PAD_NODE_BYTES),
+    ];
+    const records = new Map<number, Vec3>();
+    for (const off of offsets) {
+        const id = pad.getInt32(off, true);
+        if (records.has(id)) throw new Error(`pad ${id} is in the pad file twice`);
+        records.set(id, readPadNode(pad, off));
+    }
+    return records;
+}
+
 export interface XbrVertex extends Vec3 {
     flags: number;
 }

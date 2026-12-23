@@ -106,6 +106,11 @@ describe.skipIf(!PAKS_DIR || !EXE)(
             );
             expect(nonCalib.length, `Expected real objective/exit pins on TS2:${locId}`).toBeGreaterThanOrEqual(3);
             expect(nonCalib.some(lm => lm.kind === 'objective' && Boolean(lm.requiresObjective))).toBe(true);
+            /* every Story level places weapon and armour pickups, each in its category */
+            const pickups = nonCalib.filter(lm => lm.id.startsWith('pickup_'));
+            expect(pickups.some(lm => lm.category === 'weapons'), `weapons on TS2:${locId}`).toBe(true);
+            expect(pickups.some(lm => lm.category === 'armour'), `armour on TS2:${locId}`).toBe(true);
+            for (const lm of pickups) expect(['weapons', 'ammo', 'armour']).toContain(lm.category);
         }
 
         // Multi-floor room-first switching on 1990 Siberia (Dam Crest vs Underground Bio-Lab)

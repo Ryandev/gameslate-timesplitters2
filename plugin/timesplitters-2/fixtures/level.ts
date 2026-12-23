@@ -64,16 +64,27 @@ export function makeXbr(sections: ReadonlyArray<Square | null>): Uint8Array {
     return xbr;
 }
 
-/** A pad/data file with these pathing nodes and no links. */
-export function makePad(nodes: ReadonlyArray<readonly [number, number, number]>): Uint8Array {
-    const b = new Uint8Array(12 + nodes.length * 32);
+/* the main table's node i has id FIRST_PAD_ID + i; the extra table's from 9001, as the game's */
+export const FIRST_PAD_ID = 1000;
+export const FIRST_EXTRA_PAD_ID = 9001;
+
+type Node = readonly [number, number, number];
+
+/** A pad/data file with these pathing nodes, no links, and these extra-table nodes. */
+export function makePad(nodes: ReadonlyArray<Node>, extra: ReadonlyArray<Node> = []): Uint8Array {
+    const extraOff = 12 + nodes.length * 32;
+    const b = new Uint8Array(extraOff + (extra.length > 0 ? 4 + extra.length * 32 : 0));
     const v = new DataView(b.buffer);
     v.setUint32(4, nodes.length, true);
-    nodes.forEach(([x, y, z], i) => {
-        v.setFloat32(12 + i * 32 + 12, x, true);
-        v.setFloat32(12 + i * 32 + 16, y, true);
-        v.setFloat32(12 + i * 32 + 20, z, true);
-    });
+    const put = (at: number, id: number, [x, y, z]: Node) => {
+        v.setInt32(at, id, true);
+        v.setFloat32(at + 12, x, true);
+        v.setFloat32(at + 16, y, true);
+        v.setFloat32(at + 20, z, true);
+    };
+    nodes.forEach((n, i) => put(12 + i * 32, FIRST_PAD_ID + i, n));
+    if (extra.length > 0) v.setUint32(extraOff, extra.length, true);
+    extra.forEach((n, i) => put(extraOff + 4 + i * 32, FIRST_EXTRA_PAD_ID + i, n));
     return b;
 }
 
@@ -81,10 +92,11 @@ export function makePad(nodes: ReadonlyArray<readonly [number, number, number]>)
 export function makeLevelPak(
     levelId: number,
     sections: ReadonlyArray<Square | null>,
-    nodes: ReadonlyArray<readonly [number, number, number]>,
+    nodes: ReadonlyArray<Node>,
+    extraNodes: ReadonlyArray<Node> = [],
 ): Uint8Array {
     return makePak([
         [`bg/level${levelId}/level${levelId}.xbr`, makeXbr(sections)],
-        [`pad/data/level${levelId}.raw`, makePad(nodes)],
+        [`pad/data/level${levelId}.raw`, makePad(nodes, extraNodes)],
     ]);
 }

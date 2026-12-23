@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { bytesInput, concat, latin1, makePak } from '../fixtures/files.js';
-import { isP8ck, openP8ck, readPadNodes } from './pak.js';
+import { isP8ck, openP8ck, readPadNodes, readPadRecords } from './pak.js';
+import { makePad } from '../fixtures/level.js';
 
 const text = (b: Uint8Array): string => String.fromCharCode(...b);
 
@@ -110,5 +111,20 @@ describe('readPadNodes', () => {
     it('reads a pad that sits inside a larger buffer from its own start', () => {
         const whole = concat([new Uint8Array(8), padHeader(1, 0), padNode(4, 5, 6)]);
         expect(readPadNodes(whole.subarray(8))).toEqual([{ x: 4, y: 5, z: 6 }]);
+    });
+});
+
+describe('readPadRecords', () => {
+    it('finds each node, main table and extra table, by its own id', () => {
+        const pads = readPadRecords(makePad([[1, 2, 3], [4, 5, 6]], [[7, 8, 9]]));
+        expect([...pads.keys()]).toEqual([1000, 1001, 9001]);
+        expect(pads.get(1001)).toEqual({ x: 4, y: 5, z: 6 });
+        expect(pads.get(9001)).toEqual({ x: 7, y: 8, z: 9 });
+    });
+
+    it('refuses a pad file holding an id twice', () => {
+        const pad = makePad([[1, 2, 3], [4, 5, 6]]);
+        new DataView(pad.buffer).setInt32(12 + 32, 1000, true);
+        expect(() => readPadRecords(pad)).toThrow('pad 1000 is in the pad file twice');
     });
 });

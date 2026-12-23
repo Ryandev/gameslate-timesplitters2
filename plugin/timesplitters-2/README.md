@@ -62,7 +62,7 @@ panels:
 
 - **Geometry & Camera**: Multi-floor schematic vector floorplans (`1` to `3` vertical layers per Story level) with pan/zoom and two-finger 2D rotation.
 - **Live Entities**: Player position (in metres), heading, and room/section ID, plus up to active enemies and Story Mode friendly characters/hostages (`chrPoolPtr`) as live map markers.
-- **Pins**: Story objectives, exits, and custom player notes.
+- **Pins**: Story objectives, exits, custom player notes, and each level's weapon, ammo and armour pickups (Weapons, Ammo and Armour in Map Options), each shown only on the difficulties the game places it on (`map/pickups.ts`: the setup's pickup list in the exe, placed by the level's pad file).
 
 ## Vitals, Inventory, Missions & Reference
 
@@ -77,7 +77,7 @@ panels:
 - **Not shown:** the map is partial. The Story level paks ship only inside Homefront's encrypted `gamehf2/lsao_cached.pak`, so the extractor works only for players who have extracted the `l_<level>_ST.pak` files from it themselves (e.g. with the third-party hf2decrypt); everyone else gets no map. A decrypt step in the extractor would need the cipher and key Homefront's CryEngine uses for that pak, from a source whose licence allows using them (or a clean-room spec), and then a reader that finds the `l_<level>_ST.pak` entries inside `lsao_cached.pak` and decrypts and unpacks only those, by range, in the sandbox. hf2decrypt's code is not ported.
 - **Not shown:** Arcade League and Challenge maps outside the 10 Story missions have no floorplans.
 - **Not shown:** objective labels show as "Objective 1…" until the player builds from the cog with their `TimeSplitters2.exe` among the files (the game's text is never committed); then Missions shows the game's own labels. Maps built by 0.4.6 or earlier carry no labels: build again. A build keeps the difficulties each objective applies on as they were when it was built: after an update that changes them, build again.
-- **Not shown:** weapon, ammo, armour and gadget pickups have no pins, and enemies have no pins (only live dots): the 66 pins are Story objectives and exits (`STORY_PINS`, `stages.ts`).
+- **Not shown:** enemies have no pins (only live dots), and the Planet X pickups whose kind isn't known have none. Mission items (the disk, the club card, the crystals) show as their objectives' pins.
 - **Not shown:** pictures in the Inventory: the Story gadgets and the weapons carried are names
   alone, as no picture is built. Any picture the game draws for them would come from its paks,
   which ship encrypted inside `lsao_cached.pak` (see the map's line above), and no icon table in

@@ -21,6 +21,17 @@ export interface SetupLists {
      * text id; by default one made-up label per objective the mission lists
      */
     objectives?: readonly (string | { textId: number })[];
+    /** the setup's pickups (none by default) */
+    pickups?: readonly FixturePickup[];
+    /** the level's loadout: game weapon ids, which a weapon or ammo pickup's index picks */
+    loadout?: readonly number[];
+}
+
+export interface FixturePickup {
+    flags: number;
+    kind: number;
+    index: number;
+    pad: number;
 }
 
 /* made-up labels, one per objective the registry lists for the level */
@@ -47,6 +58,10 @@ const TEXT_TABLE_RVA = 0x24e2440;
 const OBJECTIVES_FIELD = 0x130;
 const OBJECTIVE_STRIDE = 0x30;
 const FIRST_TEXT_ID = 0x430;
+const PICKUPS_FIELD = 0x20;
+const PICKUP_BYTES = 0x20;
+const LOADOUT_TABLE_RVA = 0x251c070;
+const LOADOUT_BYTES = 0x44;
 
 const hexBytes = (hex: string): number[] => hex.match(/../g)?.map(h => parseInt(h, 16)) ?? [];
 
@@ -119,9 +134,27 @@ export function makeTs2Exe(
             v.setUint32(at(list + i * OBJECTIVE_STRIDE), id, true);
         });
     };
+    const writePickups = (setupRva: number, slot: number, pickups: readonly FixturePickup[], loadout: readonly number[]) => {
+        v.setUint32(at(setupRva + 4), slot, true);
+        const loadoutAt = at(LOADOUT_TABLE_RVA + slot * LOADOUT_BYTES);
+        v.setUint32(loadoutAt + 4, loadout.length, true);
+        loadout.forEach((g, i) => v.setUint32(loadoutAt + 8 + i * 4, g, true));
+        v.setBigUint64(at(setupRva + PICKUPS_FIELD), IMAGE_BASE + BigInt(next), true);
+        v.setUint32(at(setupRva + PICKUPS_FIELD + 8), pickups.length, true);
+        pickups.forEach((p, i) => {
+            const e = at(next + i * PICKUP_BYTES);
+            v.setUint32(e, p.flags, true);
+            v.setUint32(e + 4, p.kind, true);
+            v.setUint32(e + 8, p.index, true);
+            v.setInt32(e + 0x18, p.pad, true);
+        });
+        next += pickups.length * PICKUP_BYTES;
+    };
+    let slot = 0;
     for (const [levelId, va] of STORY_SETUP_VA) {
         const setupRva = Number(va - IMAGE_BASE);
-        const { props, points, propFlags, pointFlags, objectives } = lists(levelId);
+        const { props, points, propFlags, pointFlags, objectives, pickups, loadout } = lists(levelId);
+        writePickups(setupRva, slot++, pickups ?? [], loadout ?? []);
         writeList(setupRva, 0x10, 64, 12, props, i => propFlags?.[i] ?? ALL_DIFFICULTIES);
         writeList(setupRva, 0xb0, 40, 16, points, i => pointFlags?.[i] ?? ALL_DIFFICULTIES);
         writeObjectives(setupRva, objectives ?? defaultObjectives(levelId));
