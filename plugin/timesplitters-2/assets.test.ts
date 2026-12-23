@@ -6,8 +6,8 @@ import { describe, expect, it } from 'vitest';
 import { NO_EXE_NOTE, NO_PAKS_NOTE, ts2Extractor } from './assets.js';
 import { farLists, makeTs2Exe } from './fixtures/exe.js';
 import { bytesInput, latin1, makePak } from './fixtures/files.js';
-import { makeLevelPak, makePad, makeXbr } from './fixtures/level.js';
-import type { Square } from './fixtures/level.js';
+import { makeLevelPak, makeXbr } from './fixtures/level.js';
+import type { Section } from './fixtures/level.js';
 import { STORY_MISSIONS } from './stages.js';
 
 const SIBERIA = 35;
@@ -16,7 +16,7 @@ const SIBERIA = 35;
  * the main floor, 3 on the upper one; 4 has no floor and 5 lies outside the pathing nodes, so
  * neither is drawn and both join the floor nearest Y = 0.
  */
-const SECTIONS: ReadonlyArray<Square | null> = [
+const SECTIONS: readonly Section[] = [
     { xz: [0, -10, 10, 10], y: 0 },
     { xz: [20, 0, 30, 10], y: 1 },
     { xz: [0, 20, 10, 30], y: 30 },
@@ -239,23 +239,29 @@ describe('ts2Extractor.buildAsset', () => {
         expect(ghostStroke?.paths).toEqual(ghostFill?.paths);
     });
 
-    /* each floor's ground as its corners' heights, and how far right it reaches */
+    /* what the app shades on a floor: its corners' heights and how far they reach, and its walls */
     const groundOf = (out: AssetOutput[], id: string) => {
         const heights = drawingOf(out, id).heights;
         if (!heights) throw new Error(`no heights for ${id}`);
-        const { triangles } = decodeHeights(heights.data);
-        const corners = Array.from({ length: triangles.length / 3 }, (_, i) => [...triangles.subarray(i * 3, i * 3 + 3)]);
+        const { triangles, walls } = decodeHeights(heights.data);
+        const along = (k: number) => [...new Set([...triangles].filter((_, i) => i % 3 === k))].sort((a, b) => a - b);
+        const reach = (ns: number[]) => [ns.at(0), ns.at(-1)];
         return {
-            levels: [...new Set(corners.map(c => c[2] ?? NaN))].sort((a, b) => a - b),
-            right: Math.max(...corners.map(c => c[0] ?? NaN)),
+            levels: along(2),
+            u: reach(along(0)),
+            v: reach(along(1)),
+            walls: Array.from({ length: walls.length / 6 }, (_, i) => [...walls.subarray(i * 6, i * 6 + 6)]),
         };
     };
+    /* Siberia built from these sections, with a pathing node at each of these spots */
+    const built = (sections: readonly Section[], nodes: ReadonlyArray<readonly [number, number, number]>) =>
+        ts2Extractor().buildAsset('siberia', [bytesInput('l_35_ST.pak', makeLevelPak(SIBERIA, sections, nodes)), ts2Exe()]);
 
     it('MAP-03: hands the app each floor with the ground under it, at its heights, and none of the floor above', () => {
         expect(groundOf(outputs, 'siberia-main').levels).toEqual([0, 1]);
         expect(groundOf(outputs, 'siberia-upper').levels).toEqual([0, 1, 30]);
-        /* where the drawing puts x = 30 m */
-        expect(groundOf(outputs, 'siberia-main').right).toBe(796.25);
+        /* where the drawing puts x 0..30 m and z -10..10 m */
+        expect(groundOf(outputs, 'siberia-main')).toMatchObject({ u: [203.75, 796.25], v: [100, 495] });
         expect(drawingOf(outputs, 'siberia-main').heights?.reach).toBeGreaterThan(0);
     });
 
@@ -266,27 +272,63 @@ describe('ts2Extractor.buildAsset', () => {
         expect(kept('siberia-upper')).toEqual([{ fill: undefined, lines: 0 }, { fill: undefined, lines: 1 }]);
     });
 
-    it('MAP-05: leaves ceilings and scenery out of the shaded ground', () => {
-        const sections: Array<Square | null> = [
-            { xz: [0, 0, 10, 10], y: 0 },
-            { xz: [0, 0, 10, 10], y: 3, faces: 'down' },
-            /* a cliff top no pathing node stands on, then a crate none does either */
-            { xz: [12, 0, 30, 10], y: 8 },
-            { xz: [2, 2, 4, 4], y: 1 },
-        ];
-        const pak = bytesInput('l_35_ST.pak', makeLevelPak(SIBERIA, sections, [[5, 0, 8], [9, 0, 9]]));
-        const built = ts2Extractor().buildAsset('siberia', [pak, ts2Exe()]);
-        expect(groundOf(built, 'siberia-main').levels).toEqual([0, 1]);
+    it('MAP-04: draws no outline of the floor above over ground that is shown', () => {
+        const out = built([{ xz: [0, 0, 20, 10], y: 0 }, { xz: [5, 2, 15, 8], y: 30 }], [[1, 0, 1], [10, 30, 5]]);
+        expect(drawingOf(out, 'siberia-main').layers[1]?.paths).toEqual([]);
     });
 
-    it('MAP-03: shades ground at a floor\'s own height whichever floor its section is on', () => {
-        /* the nave under the roof: its section, by its ceiling's height, is on the floor above */
-        const nave: Square[] = [{ xz: [0, 0, 10, 10], y: 2 }, { xz: [20, 0, 30, 10], y: 30 }];
-        const xbr = makeXbr([{ xz: [40, 0, 50, 10], y: 0 }, nave]);
-        const pak = bytesInput('l_35_ST.pak', makePak([['bg/level35/level35.xbr', xbr], ['pad/data/level35.raw', makePad([[5, 2, 5], [25, 30, 5], [45, 0, 5]])]]));
-        const built = ts2Extractor().buildAsset('siberia', [pak, ts2Exe()]);
-        expect(groundOf(built, 'siberia-main').levels).toEqual([0, 2]);
-        expect(groundOf(built, 'siberia-upper').levels).toEqual([0, 2, 30]);
+    it('MAP-05: leaves ceilings and scenery out of the shaded ground', () => {
+        const out = built(
+            [
+                { xz: [0, 0, 10, 10], y: 0 },
+                /* a ceiling as near the node as a floor may be */
+                { xz: [0, 0, 10, 10], y: 2, faces: 'down' },
+                /* a cliff top no pathing node stands on, then a crate none does either */
+                { xz: [12, 0, 30, 10], y: 8 },
+                { xz: [2, 2, 4, 4], y: 1 },
+            ],
+            [[5, 0, 8], [9, 0, 9]],
+        );
+        expect(groundOf(out, 'siberia-main').levels).toEqual([0, 1]);
+    });
+
+    it('MAP-05: keeps ground that runs on into another section, where a pathing node stands', () => {
+        const out = built([{ xz: [0, 0, 10, 10], y: 0 }, { xz: [10, 0, 20, 10], y: 0 }], [[5, 0, 5]]);
+        const { u } = groundOf(out, 'siberia-main');
+        /* the level is 20 m wide, so 42 px/m, centred */
+        expect(u).toEqual([80, 920]);
+    });
+
+    it("MAP-03: shades ground at a floor's own height whichever floor its section is on", () => {
+        /* the nave under the roof: its section, by its middle height, is on the floor above */
+        const nave: Section = [{ xz: [0, 0, 10, 10], y: 2 }, { xz: [20, 0, 30, 10], y: 30 }];
+        const out = built([{ xz: [40, 0, 50, 10], y: 0 }, nave], [[5, 2, 5], [25, 30, 5], [45, 0, 5]]);
+        expect(groundOf(out, 'siberia-main').levels).toEqual([0, 2]);
+        expect(groundOf(out, 'siberia-upper').levels).toEqual([0, 2, 30]);
+    });
+
+    it("MAP-03: shades all of a floor's own sections, and a ramp up past where the next floor starts", () => {
+        /* main ends at 24 m: its own section has a ledge over that, the upper one a ramp from under it */
+        const own: Section = [{ xz: [0, 0, 10, 10], y: 0 }, { xz: [10, 0, 20, 10], y: 0 }, { xz: [20, 0, 24, 4], y: 26 }];
+        const ramp: Section = [
+            { corners: [[30, 20, 0], [40, 28, 0], [30, 20, 10], [40, 28, 10]], flipped: true },
+            { xz: [40, 0, 50, 10], y: 40 },
+        ];
+        const out = built([own, ramp], [[5, 0, 5], [15, 0, 5], [30, 20, 5], [45, 40, 5]]);
+        expect(groundOf(out, 'siberia-main').levels).toEqual([0, 20, 26, 28]);
+    });
+
+    it('MAP-06: hands over the walls that stand on the ground, where the drawing puts them', () => {
+        /* a wall 3 m high along z = 5 from x 2 to 8, its front towards +z */
+        const wall: Section = [
+            { xz: [0, 0, 10, 10], y: 0 },
+            { corners: [[2, 0, 5], [8, 0, 5], [2, 3, 5], [8, 3, 5]] },
+        ];
+        const { walls } = groundOf(built([wall], [[5, 0, 8]]), 'siberia-main');
+        /* 79 px/m, centred: x 2..8 is u 263..737, z = 5 is v 495 */
+        expect(Math.min(...walls.map(w => w[0] ?? NaN))).toBe(263);
+        expect(Math.max(...walls.map(w => w[2] ?? NaN))).toBe(737);
+        for (const [, v1, , v2, bottom, top] of walls) expect([v1, v2, bottom, top]).toEqual([495, 495, 0, 3]);
     });
 
     it('gives each floor three calibration points and the Story pins that fall on it', () => {

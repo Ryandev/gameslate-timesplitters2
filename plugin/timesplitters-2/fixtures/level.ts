@@ -21,30 +21,45 @@ const VERTEX_NO_TRIANGLE = 0x80;
 /* the main mesh's vertex start and end, as mesh-info words */
 const MAIN_MESH_START_WORD = 7;
 
-function stripOf({ xz: [x0, z0, x1, z1], y, faces }: Square): Uint8Array {
-    const corners = [
-        [x0, z0],
-        [x1, z0],
-        [x0, z1],
-        [x1, z1],
-    ];
+/** A strip by its corners, in metres; `flipped` winds its first triangle the other way. */
+export interface Strip {
+    corners: ReadonlyArray<readonly [number, number, number]>;
+    flipped?: boolean;
+}
+
+type Shape = Square | Strip;
+export type Section = Shape | readonly Shape[] | null;
+
+function stripOf(shape: Shape): Uint8Array {
+    if ('corners' in shape) return stripBytes(shape);
+    const { xz: [x0, z0, x1, z1], y, faces } = shape;
+    /* these corners face down as they are, up when the strip is flipped */
+    return stripBytes({
+        corners: [
+            [x0, y, z0],
+            [x1, y, z0],
+            [x0, y, z1],
+            [x1, y, z1],
+        ],
+        flipped: faces !== 'down',
+    });
+}
+
+function stripBytes({ corners, flipped = false }: Strip): Uint8Array {
     const b = new Uint8Array(corners.length * VERTEX_BYTES);
     const v = new DataView(b.buffer);
-    corners.forEach(([x, z], i) => {
-        v.setFloat32(i * VERTEX_BYTES, x ?? 0, true);
-        v.setFloat32(i * VERTEX_BYTES + 4, y, true);
-        v.setFloat32(i * VERTEX_BYTES + 8, z ?? 0, true);
+    corners.forEach((corner, i) => {
+        corner.forEach((n, axis) => v.setFloat32(i * VERTEX_BYTES + axis * 4, n, true));
+        b[i * VERTEX_BYTES + VERTEX_WINDING_OFFSET] = flipped ? 1 : 0;
         /* a strip's first two vertices make no triangle */
         b[i * VERTEX_BYTES + VERTEX_WINDING_OFFSET + 1] = i < 2 ? VERTEX_NO_TRIANGLE : 0;
-        /* these corners face down as they are, up when the strip is flipped */
-        b[i * VERTEX_BYTES + VERTEX_WINDING_OFFSET] = faces === 'down' ? 0 : 1;
     });
     return b;
 }
 
-/** An .xbr with sections 1..n, one per entry, each a square or several; `null` is a section with no
+/** An .xbr with sections 1..n, one per entry, each a shape or several; `null` is a section with no
  * floor (an empty mesh). */
-export function makeXbr(sections: ReadonlyArray<Square | readonly Square[] | null>): Uint8Array {
+export function makeXbr(sections: ReadonlyArray<Section>): Uint8Array {
     const parts: Uint8Array[] = [new Uint8Array(XBR_HEADER_BYTES)];
     let at = XBR_HEADER_BYTES;
     const dataOffsets: number[] = [];
@@ -100,7 +115,7 @@ export function makePad(nodes: ReadonlyArray<Node>, extra: ReadonlyArray<Node> =
 /** A Story level pak holding one level's geometry and pathing nodes. */
 export function makeLevelPak(
     levelId: number,
-    sections: ReadonlyArray<Square | null>,
+    sections: ReadonlyArray<Section>,
     nodes: ReadonlyArray<Node>,
     extraNodes: ReadonlyArray<Node> = [],
 ): Uint8Array {
