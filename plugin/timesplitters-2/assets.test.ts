@@ -154,12 +154,12 @@ describe('ts2Extractor.buildAsset', () => {
     it('MAP-02: each floor comes with its walk graph, joined where the nodes are linked across floors', () => {
         const graphs = Object.fromEntries(outputs.flatMap(o => (o.kind === 'nav' ? [[o.id, o.graph]] : [])));
         expect(navGraphProblems(graphs)).toEqual([]);
-        /* the ways off a floor: by the middle of the link between the nodes, up and down */
+        /* the ways off a floor: up by the upper node, and down by the middle of the link */
         const off = (id: string) =>
             graphs[id]?.links.flatMap(l => (l.toLayer ? [{ to: l.toLayer, at: l.a }] : []));
         expect(new Set(off('siberia-main')?.map(l => l.to))).toEqual(new Set(['siberia-upper']));
         expect(new Set(off('siberia-upper')?.map(l => l.to))).toEqual(new Set(['siberia-main']));
-        expect(off('siberia-main')).toContainEqual({ to: 'siberia-upper', at: [15, 10] });
+        expect(off('siberia-main')).toContainEqual({ to: 'siberia-upper', at: [30, 30] });
         expect(off('siberia-upper')).toContainEqual({ to: 'siberia-main', at: [15, 10] });
     });
 

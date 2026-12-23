@@ -9,14 +9,13 @@ import type { GroundCell, Walls } from './walk-cells.js';
 
 /* A patch's heights: less than a storey, so the app can tell a ramp from the floor over it. */
 const PATCH_HEIGHT_M = 1.5;
-/* Ground this close to a link's line, and to its height there, is ground the link runs over. */
+/* Ground this close to a link's line, and a step or less from it, is ground the link runs over. */
 const LINE_REACH_M = 0.75;
-const LINE_HEIGHT_M = 1.5;
 /* A long border is crossed every so far along it, so nobody walks to its middle and back. */
-const BORDER_M = 2;
+const BORDER_M = 4;
 
 /* One end's half of a way: the way's place in the level's ways, and which end. */
-interface Half {
+export interface Half {
     way: number;
     end: 0 | 1;
 }
@@ -97,8 +96,24 @@ export class Columns {
             for (let ix = x - reach; ix <= x + reach; ix++) {
                 if (Math.hypot(centreOf(ix) - at.x, centreOf(iz) - at.z) > LINE_REACH_M) continue;
                 for (const cell of this.at(ix, iz))
-                    if (Math.abs(cell.y - at.y) <= LINE_HEIGHT_M) yield cell;
+                    if (Math.abs(cell.y - at.y) <= MAX_STEP_M) yield cell;
             }
+    }
+}
+
+/*
+ * The ground a walker from one node to another treads, and that beside it: followed a step at a
+ * time from the node, as stairs aren't at the height of a straight line between the two. It stops
+ * where the ground does (a drop, a gap, a lift's shaft).
+ */
+function* groundAlong(columns: Columns, from: Vec3, to: Vec3, steps: number): Generator<GroundCell> {
+    let { y } = columns.under(from);
+    for (let i = 0; i <= steps; i++) {
+        const { x, z } = between(from, to, i / steps);
+        const { y: next } = columns.under({ x, y, z });
+        if (Math.abs(next - y) > MAX_STEP_M) return;
+        y = next;
+        yield* columns.round({ x, y, z });
     }
 }
 
@@ -110,8 +125,11 @@ function linesOver(columns: Columns, ways: readonly Way[], nodes: readonly Vec3[
         if (!a || !b) return;
         const under = new Set<GroundCell>();
         const steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / CELL_M));
-        for (let i = 0; i <= steps; i++)
-            for (const cell of columns.round(between(a, b, i / steps))) under.add(cell);
+        for (const [from, to] of [
+            [a, b],
+            [b, a],
+        ] as const)
+            for (const cell of groundAlong(columns, from, to, steps)) under.add(cell);
         for (const cell of under) {
             const half: Half = { way, end: byLine(cell, a, b).along < 0.5 ? 0 : 1 };
             over.set(cell, [...(over.get(cell) ?? []), half]);
@@ -119,10 +137,6 @@ function linesOver(columns: Columns, ways: readonly Way[], nodes: readonly Vec3[
     });
     return over;
 }
-
-/** Whether another node's link passes over a patch. */
-export const isPassed = ({ node, halves }: Patch, ways: readonly Way[]): boolean =>
-    halves.some(h => !ways[h.way]?.ends.includes(node));
 
 /* Cells as the pieces a player can walk without leaving them, a step at a time. */
 function pieces(cells: readonly GroundCell[], columns: Columns): GroundCell[][] {
@@ -204,17 +218,8 @@ export interface Touch {
     at: Vec3;
 }
 
-/* Whether a player may cross straight from one patch to the other. Others go by their node: from
- * patch to patch round a corner, a route would hug its inside. */
-function crossable(a: Patch, b: Patch, ways: readonly Way[]): boolean {
-    const shared = a.halves.filter(h => b.halves.some(k => k.way === h.way)).length;
-    /* parts of one stretch, cut by height */
-    if (a.node === b.node && shared === a.halves.length && shared === b.halves.length) return true;
-    return (a.node === b.node || shared > 0) && (isPassed(a, ways) || isPassed(b, ways));
-}
-
-/** Where patches on one floor touch: a step apart, with no wall between. */
-export function touches(patches: readonly Patch[], ways: readonly Way[], { columns, walls }: { columns: Columns; walls: Walls }): Touch[] {
+/** Where patches of one node's ground on one floor touch: a step apart, with no wall between. */
+export function touches(patches: readonly Patch[], columns: Columns, walls: Walls): Touch[] {
     const onLayer = new Map<string, Map<GroundCell, number>>();
     patches.forEach(({ layer, cells }, i) => {
         const patchOf = onLayer.get(layer) ?? new Map<GroundCell, number>();
@@ -226,8 +231,7 @@ export function touches(patches: readonly Patch[], ways: readonly Way[], { colum
         for (const cell of patch.cells)
             for (const next of columns.beside(cell)) {
                 const j = onLayer.get(patch.layer)?.get(next);
-                const other = patches[j ?? -1];
-                if (j === undefined || j === i || !other || !crossable(patch, other, ways)) continue;
+                if (j === undefined || j === i || next.node !== cell.node) continue;
                 const [from, to] = [cell, next].map(c => ({ x: centreOf(c.ix), y: c.y, z: centreOf(c.iz) }));
                 if (!from || !to || walls.between([from.x, from.z], [to.x, to.z], Math.max(from.y, to.y)))
                     continue;
@@ -255,5 +259,38 @@ function midmost(points: readonly Vec3[]): Vec3 | undefined {
         const gap = Math.hypot(p.x - x, p.z - z);
         if (gap < bestGap) [best, bestGap] = [p, gap];
     }
+    return best;
+}
+
+/** The patches in stretches of touching ground, each a list of places in the list. */
+export function stretches(patches: readonly Patch[], touching: readonly Touch[]): number[][] {
+    const next = new Map<number, number[]>();
+    for (const { patches: [a, b] } of touching) {
+        next.set(a, [...(next.get(a) ?? []), b]);
+        next.set(b, [...(next.get(b) ?? []), a]);
+    }
+    const seen = new Set<number>();
+    return patches.flatMap((_, first) => {
+        if (seen.has(first)) return [];
+        seen.add(first);
+        const stretch = [first];
+        for (const i of stretch)
+            for (const j of next.get(i) ?? []) {
+                if (!seen.has(j)) stretch.push(j);
+                seen.add(j);
+            }
+        return [stretch];
+    });
+}
+
+/** Of some patches, by their places in the list, the one that comes nearest a point. */
+export function nearestPatch(patches: readonly Patch[], among: readonly number[], at: Vec3): number | undefined {
+    let best: number | undefined;
+    let bestGap = Infinity;
+    for (const i of among)
+        for (const { ix, iz, y } of patches[i]?.cells ?? []) {
+            const gap = Math.hypot(centreOf(ix) - at.x, y - at.y, centreOf(iz) - at.z);
+            if (gap < bestGap) [best, bestGap] = [i, gap];
+        }
     return best;
 }

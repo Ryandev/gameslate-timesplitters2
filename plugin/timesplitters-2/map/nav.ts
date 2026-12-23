@@ -1,8 +1,8 @@
 import type { MapLayer, NavArea, NavGraph, NavLink } from '@gameslate/sdk';
 import { floorForY } from './landmarks.js';
 import type { FloorBand } from './landmarks.js';
-import { Columns, Patches, between, isPassed, touches } from './ground-patches.js';
-import type { Patch, Touch, Way } from './ground-patches.js';
+import { Columns, Patches, between, nearestPatch, stretches, touches } from './ground-patches.js';
+import type { Half, Patch, Touch, Way } from './ground-patches.js';
 import type { PadGraph, Vec3 } from './pak.js';
 import { CELL_M, Walls, cellOf, centreOf, groundCells } from './walk-cells.js';
 import type { GroundCell, SectionGround } from './walk-cells.js';
@@ -14,9 +14,9 @@ import type { GroundCell, SectionGround } from './walk-cells.js';
  * is cut into patches, each the ground nearest one node on foot and, of that, nearest one of its
  * links, at about one height; from a patch the ways on are its link's middle and its node, so a
  * player between two nodes is led along the link they're on, and round the corner at its end.
- * Ground a link runs over leads on along that link too, whichever node it's nearest, and ground cut
- * by height, or by a link passing over, leads on where the parts touch: a player following a route
- * is never turned back to start again from a node.
+ * Ground a link runs over leads on along that link too, whichever node it's nearest, and a node's
+ * patches lead to each other where they touch, so a player on the way to a pin isn't turned back
+ * to start again from the node.
  * Every door and lift counts as working: all ten levels' links are open as the pad file has them.
  */
 
@@ -53,6 +53,10 @@ const MM_PER_M = 1000;
 const round3 = (v: number): number => Math.round(v * MM_PER_M) / MM_PER_M;
 /* What changing floors costs, or a route would flicker between two that overlap. */
 const FLOOR_CHANGE_M = 0.5;
+/* What leaving a link for the ground costs, more than any way round, and the short step it's
+ * charged on (the app charges for distance alone). */
+const ENTRY_COST_M = 1000;
+const GATE_M = 0.01;
 
 /* A row of cells side by side, grown down over the rows below with the same ends. */
 interface Block {
@@ -149,7 +153,7 @@ function patchesOf(
     const cut = new Patches(columns, pad.nodes, ways);
     for (const cell of cells) for (const layer of floors.allOf(cell)) cut.add(layer, cell);
     const patches = cut.all();
-    const touching = touches(patches, ways, { columns, walls: new Walls(ground) });
+    const touching = touches(patches, columns, new Walls(ground));
     for (const { layer, world } of pins) {
         const [ix, iz] = [cellOf(world[0]), cellOf(world[2])];
         const stands = columns
@@ -176,6 +180,8 @@ interface Place {
 /** The floors' graphs, built up an area and a link at a time. */
 class Graphs {
     readonly byLayer: Record<string, NavGraph> = {};
+    /** each hub's gate onto the ground, by the hub's floor and index */
+    private readonly gates = new Map<string, Place>();
 
     constructor(layers: NavInput['layers']) {
         for (const { id } of layers) this.byLayer[id] = { schemaVersion: 1, areas: [], links: [] };
@@ -194,6 +200,23 @@ class Graphs {
                 : { toLayer: to.layer, dest: [round3(at[0] + FLOOR_CHANGE_M), at[1]] satisfies Xz };
         const { links } = this.of(from.layer);
         links.push({ from: from.index, to: to.index, a: at, b: at, kind: way.kind, ...floor });
+    }
+
+    /**
+     * A way off a link onto the ground, for a route that ends there. It costs more than any way
+     * round by the links, so no route cuts across the ground from one link to another: what the
+     * player would be told next would change as they crossed it.
+     */
+    enter(hub: { at: Vec3; place: Place }, ground: Place, kind: NavLink['kind']): void {
+        const key = `${hub.place.layer} ${hub.place.index}`;
+        const gate =
+            this.gates.get(key) ??
+            this.area(hub.place.layer, { floor: hub.at.y, loops: [], costFactor: ENTRY_COST_M / GATE_M });
+        if (!this.gates.has(key)) {
+            this.gates.set(key, gate);
+            this.link(hub.place, gate, { at: hub.at, kind: 'walk' });
+        }
+        this.link(gate, ground, { at: { ...hub.at, x: hub.at.x + GATE_M }, kind });
     }
 
     private of(layer: string): NavGraph {
@@ -216,6 +239,21 @@ function climbFactor(a: Vec3, b: Vec3): number {
 
 const meanHeight = (cells: readonly GroundCell[]): number =>
     cells.reduce((sum, c) => sum + c.y, 0) / cells.length;
+
+/* The patches of each node's own ground that each of its links runs by or over. */
+function alongHalves(patches: readonly Patch[], ways: readonly Way[]): [Half, number[]][] {
+    const along = new Map<string, [Half, number[]]>();
+    patches.forEach(({ node, halves }, i) => {
+        for (const half of halves) {
+            if (ways[half.way]?.ends[half.end] !== node) continue;
+            const key = `${half.way}/${half.end}`;
+            const found = along.get(key) ?? [half, []];
+            found[1].push(i);
+            along.set(key, found);
+        }
+    });
+    return [...along.values()];
+}
 
 /** The level's walk graph for each of its floors, by map layer id. */
 export function levelNavGraphs(input: NavInput): Record<string, NavGraph> {
@@ -254,11 +292,9 @@ export function levelNavGraphs(input: NavInput): Record<string, NavGraph> {
     const places = patches.map(({ layer, cells: on }) =>
         graphs.area(layer, { floor: meanHeight(on), loops: outlines(on) }),
     );
-    const joined = new Set<number>();
     for (const { patches: pair, at } of touching) {
         const [a, b] = pair.map(i => places[i]);
         if (!a || !b) continue;
-        for (const i of pair) joined.add(i);
         graphs.link(a, b, { at, kind: 'walk' });
         graphs.link(b, a, { at, kind: 'walk' });
     }
@@ -267,25 +303,29 @@ export function levelNavGraphs(input: NavInput): Record<string, NavGraph> {
         if (!place) return;
         const own = stopAt(patch.node);
         graphs.link(place, own.place, { at: own.at, kind: 'walk' });
-        /*
-         * Ways in, for a route that ends here. Ground under another node's link is come to over the
-         * ground beside it: straight from its node would cut across to that link.
-         */
-        const passed = isPassed(patch, ways);
-        if (!passed || !joined.has(i)) graphs.link(own.place, place, { at: own.at, kind: 'walk' });
         for (const { way, end } of patch.halves) {
             const mid = middles[way];
             const node = ways[way]?.ends[end];
             if (!mid || node === undefined) continue;
             if (mid.leaves[end]) graphs.link(place, mid.place, mid);
-            /* from two links' middles it would cut the corner between them */
-            if (mid.arrives[end] && !passed && patch.halves.length === 1)
-                graphs.link(mid.place, place, mid);
             /* on to the end it's by, but never back up a drop */
             const stop = stopAt(node);
             if (mid.arrives[end] && node !== patch.node)
                 graphs.link(place, stop.place, { at: stop.at, kind: 'walk' });
         }
     });
+    /* The ground is come onto where it's nearest its node, or the middle of the node's link. */
+    const enter = (hub: { at: Vec3; place: Place }, among: readonly number[], kind: NavLink['kind']) => {
+        const place = places[nearestPatch(patches, among, hub.at) ?? -1];
+        if (place) graphs.enter(hub, place, kind);
+    };
+    for (const stretch of stretches(patches, touching)) {
+        const node = patches[stretch[0] ?? -1]?.node;
+        if (node !== undefined) enter(stopAt(node), stretch, 'walk');
+    }
+    for (const [half, along] of alongHalves(patches, ways)) {
+        const mid = middles[half.way];
+        if (mid?.arrives[half.end]) enter(mid, along, mid.kind);
+    }
     return graphs.byLayer;
 }

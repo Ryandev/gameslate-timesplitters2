@@ -206,7 +206,6 @@ describe.skipIf(!PAKS_DIR || !EXE)(
             expect(changes.length > 0, `${m.locationId}'s floors joined`).toBe(ls.length > 1);
         }
         expect(pinsOffTheGraphs(layers.flat(), graphs)).toEqual([
-            'robot_factory-upper/node_6',
             'robot_factory-upper/node_7',
             'robot_factory-core/node_4',
         ]);
