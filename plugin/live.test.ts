@@ -80,6 +80,7 @@ const at = (base: bigint, offset: number) => base + BigInt(offset);
 const PLAYER = 0x20000000n;
 const PLAYER_ENTITY = 0x20001000n;
 const PLAYER_CHR = 0x20002000n;
+const OBJECTIVES = 0x20020000n;
 
 /* Chicago on Normal: the player with a Tommy Gun, a barrel drained of four, Big Tony nearby. */
 function chicagoProcess() {
@@ -92,7 +93,7 @@ function chicagoFake() {
     const entity = PLAYER_ENTITY;
     const chr = PLAYER_CHR;
     const tonyEntity = 0x20010000n;
-    const objectives = 0x20020000n;
+    const objectives = OBJECTIVES;
     const pool = 0x21000000n;
     p.i32(rva(O.rva.currentLevelId), 20);
     p.i32(rva(O.rva.gameMode), 4);
@@ -219,6 +220,26 @@ it('PLAYER-04: leaves out only the progress of a count below 0', () => {
     expect(state?.objectiveProgress ?? {}).not.toHaveProperty('obj_0');
     expect(state?.counters).toEqual({ healthPct: 80, shieldPct: 25 });
     expect(state?.locationId).toBe('chicago');
+});
+
+/* PLAYER-05: Chicago's henchmen (obj_9) are counted against a target we set (5), its barrels not */
+it("PLAYER-05: leaves out a completed objective's count we reckon short of its target, and keeps the game's own", () => {
+    const p = chicagoFake();
+    const henchmen = TS2_OBJECTIVE_PROGRESS_SPECS[20]?.find(s => s.objId === 'obj_9');
+    if (henchmen?.kind !== 'direct' || henchmen.fixedTarget === undefined) throw new Error('no henchmen count');
+    const complete = (i: number) => p.i32(at(OBJECTIVES, i * O.objective.stride + O.objective.status), 5);
+    p.i32(rva(henchmen.curRva), 3);
+    const open = timeSplitters2Plugin.createSession(p.memory)?.poll();
+    expect(open?.objectiveProgress).toEqual({
+        obj_0: { current: 3, target: 4 },
+        obj_9: { current: 3, target: 5 },
+    });
+    complete(0);
+    complete(9);
+    const done = timeSplitters2Plugin.createSession(p.memory)?.poll();
+    expect(done).not.toBeNull();
+    expect(done?.objectives).toMatchObject({ obj_0: 'complete', obj_9: 'complete' });
+    expect(done?.objectiveProgress).toEqual({ obj_0: { current: 3, target: 4 } });
 });
 
 it('attaches only to the build its offsets were verified against', () => {

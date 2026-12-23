@@ -33,10 +33,17 @@ export interface TimeSplitters2RawSnapshot {
     /** null when the player's character wasn't read (no local player, or its chr unread) */
     carriedItemIds: number[] | null;
     objectiveStatuses: number[];
-    objectiveProgress?: Record<string, ObjectiveProgress>;
+    objectiveProgress?: Record<string, RawObjectiveProgress>;
     enemies?: EnemyActor[];
     npcs?: NpcActor[];
 }
+
+/*
+ * A count as read: `held` when the game keeps the count itself (a counter and its target in
+ * memory), `reckoned` when we work it out (entities at 0 health, two flags, a total less what's
+ * left, or a target we set), which can drift from what the game counted.
+ */
+export type RawObjectiveProgress = ObjectiveProgress & { count: 'held' | 'reckoned' };
 
 /* Level ids for the loader and the two cutscene players. */
 const LEVEL_LOADING = 103;
@@ -149,13 +156,20 @@ function objectiveStatus(raw: number): ObjectiveStatus {
  * hold: it leaves that objective's progress alone out, completed or not (its status still says
  * done), never the target put in its place (fail-loud.md, "Invent nothing"). So does a target of
  * 0 or below, which no count can be "of"; a target past what any level sets is the game's, as the
- * pinned build vouches for the read.
+ * pinned build vouches for the read. A count we reckon that falls short of its target on an
+ * objective the game calls complete is ours gone wrong, not the game's (a destroyed entity freed
+ * from its array, a target we set that the level doesn't use), so it is left out too, and the
+ * status says done (PLAYER-05).
  */
 function normalizedProgress(
-    progress: Record<string, ObjectiveProgress> | undefined,
+    progress: Record<string, RawObjectiveProgress> | undefined,
+    objectives: Record<string, ObjectiveStatus>,
 ): Record<string, ObjectiveProgress> | undefined {
     const valid = Object.entries(progress ?? {}).filter(
-        ([, p]) => p.target > 0 && p.current >= 0,
+        ([id, p]) =>
+            p.target > 0 &&
+            p.current >= 0 &&
+            !(p.count === 'reckoned' && objectives[id] === 'complete' && p.current < p.target),
     );
     if (valid.length === 0) return undefined;
     return Object.fromEntries(
@@ -223,7 +237,7 @@ export function decodeTimeSplitters2Snapshot(snap: TimeSplitters2RawSnapshot): G
     const objectives = Object.fromEntries(
         snap.objectiveStatuses.map((raw, i) => [`obj_${i}`, objectiveStatus(raw)]),
     );
-    const progress = normalizedProgress(snap.objectiveProgress);
+    const progress = normalizedProgress(snap.objectiveProgress, objectives);
     const meters = metersFor(snap, phase);
     return {
         phase,

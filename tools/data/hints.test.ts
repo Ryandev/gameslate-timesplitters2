@@ -29,7 +29,7 @@ describe('TimeSplitters 2 hints', () => {
             leftWeaponId: 0,
             carriedItemIds: [2, 36, 37],
             objectiveStatuses: [5, 5, 2, 2, 5, 2, 2, 5, 2],
-            objectiveProgress: { obj_2: { current: 1, target: 2 } },
+            objectiveProgress: { obj_2: { current: 1, target: 2, count: 'reckoned' } },
             enemies: [
                 { id: 'ts2_chr_1', label: 'Riot Officer', x: -8.5, y: 0, z: 14.2, roomId: 12 },
             ],

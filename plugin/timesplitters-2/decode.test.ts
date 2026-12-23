@@ -125,7 +125,7 @@ describe("a hacked game's values", () => {
         const s = decodeTimeSplitters2Snapshot({
             ...inStage,
             objectiveStatuses: [5],
-            objectiveProgress: { obj_0: { current, target: 4 } },
+            objectiveProgress: { obj_0: { current, target: 4, count: 'held' } },
         });
         expect(s).not.toBeNull();
         expect(s.objectives['obj_0']).toBe('complete');
@@ -136,7 +136,10 @@ describe("a hacked game's values", () => {
         const s = decodeTimeSplitters2Snapshot({
             ...inStage,
             objectiveStatuses: [0, 0],
-            objectiveProgress: { obj_0: { current: 7, target: 4 }, obj_1: { current: -1, target: 4 } },
+            objectiveProgress: {
+                obj_0: { current: 7, target: 4, count: 'held' },
+                obj_1: { current: -1, target: 4, count: 'held' },
+            },
         });
         expect(s).not.toBeNull();
         expect(s.objectiveProgress).toEqual({ obj_0: { current: 7, target: 4 } });
@@ -151,11 +154,39 @@ describe("a hacked game's values", () => {
         const s = decodeTimeSplitters2Snapshot({
             ...inStage,
             objectiveStatuses: [0, 0],
-            objectiveProgress: { obj_0: { current: 3, target }, obj_1: { current: 2, target: 4 } },
+            objectiveProgress: {
+                obj_0: { current: 3, target, count: 'held' },
+                obj_1: { current: 2, target: 4, count: 'held' },
+            },
         });
         expect(s).not.toBeNull();
         expect(s.objectiveProgress).toEqual(shown);
         expect(s.counters).toEqual({ healthPct: 80, shieldPct: 0 });
         expect(s.locationId).toBe('chicago');
+    });
+});
+
+/* PLAYER-05: a count we work out can drift from the game's; the game's own status decides */
+describe('a count we reckon', () => {
+    it.each([
+        ['complete, reckoned short of its target', 5, 'reckoned', 3, undefined],
+        ['complete, reckoned at its target', 5, 'reckoned', 5, { current: 5, target: 5 }],
+        ['complete, reckoned past its target', 5, 'reckoned', 6, { current: 6, target: 5 }],
+        ['open, reckoned short of its target', 2, 'reckoned', 3, { current: 3, target: 5 }],
+        ['complete, held short of its target', 5, 'held', 3, { current: 3, target: 5 }],
+    ] as const)('PLAYER-05: %s', (_, status, count, current, shown) => {
+        const s = decodeTimeSplitters2Snapshot({
+            ...inStage,
+            objectiveStatuses: [status, 2],
+            objectiveProgress: {
+                obj_0: { current, target: 5, count },
+                obj_1: { current: 1, target: 4, count: 'reckoned' },
+            },
+        });
+        expect(s).not.toBeNull();
+        expect(s.objectives['obj_0']).toBe(status === 5 ? 'complete' : 'incomplete');
+        expect(s.objectiveProgress?.['obj_0']).toEqual(shown);
+        expect(s.objectiveProgress?.['obj_1']).toEqual({ current: 1, target: 4 });
+        expect(s.counters).toEqual({ healthPct: 80, shieldPct: 0 });
     });
 });

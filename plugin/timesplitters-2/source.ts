@@ -1,7 +1,7 @@
 import type { GamePlugin, GameMemory, PluginSession } from '@gameslate/sdk/plugin';
 import { seqlockSample } from '@gameslate/sdk/plugin';
-import type { EnemyActor, ObjectiveProgress } from '@gameslate/sdk';
-import type { TimeSplitters2RawSnapshot } from './decode.js';
+import type { EnemyActor } from '@gameslate/sdk';
+import type { RawObjectiveProgress, TimeSplitters2RawSnapshot } from './decode.js';
 import { decodeTimeSplitters2Snapshot, MODE_STORY } from './decode.js';
 import { isStoryFriendlyCharacter, MENU_LEVEL_IDS, TS2_CHAR_NAMES } from './ids.js';
 import type { Ts2ProgressSpec } from './offsets.js';
@@ -257,21 +257,25 @@ function readProgressValues(
     }
 }
 
+/* Only a counter and target both in the game's memory are the game's own count (decode.ts). */
+const countOf = (spec: Ts2ProgressSpec): RawObjectiveProgress['count'] =>
+    spec.kind === 'direct' && spec.fixedTarget === undefined ? 'held' : 'reckoned';
+
 function readObjectiveProgress(
     mem: Ts2Memory,
     levelId: number,
     gameMode: number,
-): Record<string, ObjectiveProgress> | undefined {
+): Record<string, RawObjectiveProgress> | undefined {
     const specs = TS2_OBJECTIVE_PROGRESS_SPECS[levelId];
     if (!specs || gameMode !== MODE_STORY) return undefined;
-    let out: Record<string, ObjectiveProgress> | undefined;
+    let out: Record<string, RawObjectiveProgress> | undefined;
     for (const spec of specs) {
         const v = readProgressValues(mem, spec);
         const target = v?.target ?? null;
         const current = v?.current ?? null;
         if (current === null || target === null || target <= 0) continue;
         out ??= {};
-        out[spec.objId] = { current, target };
+        out[spec.objId] = { current, target, count: countOf(spec) };
     }
     return out;
 }
