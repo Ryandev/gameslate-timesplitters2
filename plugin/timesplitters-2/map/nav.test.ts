@@ -84,6 +84,28 @@ function wayBetween(graphs: Graphs, from: Spot, to: Spot): string[] | undefined 
     return best?.way;
 }
 
+/*
+ * How much longer than the first route a walk is that asks the way again each metre, as the app
+ * does; Infinity when it never gets there.
+ */
+function follow(graphs: Graphs, from: Spot, to: Spot, heightAt: (x: number) => number = () => 0): number {
+    const [layer] = from;
+    let at = from;
+    const first = Math.hypot(to[1] - from[1], to[3] - from[3]);
+    for (let walked = 0; walked < 100; walked++) {
+        const way = wayBetween(graphs, at, to)?.map(s => s.split(',').map(Number));
+        if (!way) return Infinity;
+        const next = [...way, [to[1], to[3]]].find(([x = NaN, z = NaN]) => Math.hypot(x - at[1], z - at[3]) > 0.05);
+        const [x = to[1], z = to[3]] = next ?? [];
+        const gap = Math.hypot(x - at[1], z - at[3]);
+        if (Math.hypot(to[1] - at[1], to[3] - at[3]) <= 1) return walked / first;
+        const step = Math.min(1, gap) / gap;
+        const nx = at[1] + (x - at[1]) * step;
+        at = [layer, nx, heightAt(nx), at[3] + (z - at[3]) * step];
+    }
+    return Infinity;
+}
+
 describe('levelNavGraphs', () => {
     const lower: SectionGround = { section: 1, floors: square(0, 10, 0), walls: [] };
     const rect = (x0: number, z0: number, x1: number, z1: number, y = 0): Triangle3d[] => [
@@ -123,28 +145,23 @@ describe('levelNavGraphs', () => {
         it('MAP-02: a player following it is led on along it, not back to the other node', () => {
             const graphs = graphsOf([ground], nodes, links);
             expect(wayBetween(graphs, ['lower', 8.1, 0, 2.1], right!)).toEqual(['9,2']);
-            expect(wayBetween(graphs, ['lower', 10.1, 0, 2.1], right!)).toEqual(['17,2']);
+            expect(follow(graphs, ['lower', 10.1, 0, 2.1], right!)).toBeLessThan(1.2);
         });
 
-        it('MAP-02: no route turns from one link to the other there', () => {
+        it('MAP-02: a waypoint there is reached from either, over the ground', () => {
             const graphs = graphsOf([ground], nodes, links);
-            expect(wayBetween(graphs, top!, left!)).toBeUndefined();
-            expect(wayBetween(graphs, left!, top!)).toBeUndefined();
-        });
-
-        it('MAP-02: a pin there is reached from both', () => {
-            const pin: PinSpot = { layer: 'lower', world: [8.1, 0, 2.1] };
-            const graphs = graphsOf([ground], nodes, links, [pin]);
-            expect(wayBetween(graphs, left!, ['lower', 8.1, 0, 2.1])).toEqual(['9,2']);
-            expect(wayBetween(graphs, top!, ['lower', 8.1, 0, 2.1])).toEqual(['9,7']);
-            /* and from its own node's ground, not round by the middle of a link */
-            expect(wayBetween(graphs, ['lower', 9.1, 0, 4.1], ['lower', 8.1, 0, 2.1])).toEqual(['9,3']);
+            const here: Spot = ['lower', 8.1, 0, 2.1];
+            for (const from of [left!, right!, top!, ['lower', 9.1, 0, 4.1] satisfies Spot])
+                expect(follow(graphs, from, here), from.join()).toBeLessThan(2);
         });
 
         it('MAP-02: a drop passing over it leads on down, never back to its top', () => {
-            const graphs = graphsOf([ground], nodes, [{ from: 0, to: 1, oneWay: true }]);
+            const floors = [...rect(0, 0, 5, 12, 2), ...rect(5, 0, 18, 12)];
+            const [, ...others] = nodes;
+            const drop = [{ from: 0, to: 1, oneWay: true }];
+            const graphs = graphsOf([{ ...ground, floors }], [at(1, 2, 2), ...others], drop);
             expect(wayBetween(graphs, ['lower', 7.1, 0, 2.1], right!)).toEqual(['9,2']);
-            expect(wayBetween(graphs, ['lower', 7.1, 0, 2.1], left!)).toBeUndefined();
+            expect(wayBetween(graphs, ['lower', 7.1, 0, 2.1], ['lower', 1.1, 2, 2.1])).toBeUndefined();
         });
 
         it('MAP-02: a bridge high over it leads nowhere from under it', () => {
@@ -161,6 +178,50 @@ describe('levelNavGraphs', () => {
         const graphs = graphsOf([ground], [at(1, 1, 2), at(9, 0, 2)], [{ from: 0, to: 1, oneWay: true }]);
         expect(wayBetween(graphs, ['lower', 6.1, 0, 2.1], ['lower', 1.1, 1, 2.1])).toBeUndefined();
         expect(wayBetween(graphs, ['lower', 4.1, 1, 2.1], ['lower', 9.1, 0, 2.1])).toEqual(['5,2']);
+    });
+
+    describe('on the last leg to a pin, asking the way again each metre', () => {
+        it('MAP-02: leads on past a link that crosses between the node and the pin', () => {
+            const ground = { section: 1, floors: rect(0, 0, 18, 12), walls: [] };
+            const nodes = [at(9, 0, 1), at(1, 0, 6), at(17, 0, 6)];
+            const graphs = graphsOf([ground], nodes, [both(1, 2)]);
+            expect(follow(graphs, ['lower', 9.1, 0, 1.1], ['lower', 9.1, 0, 9.1])).toBeLessThan(1.5);
+        });
+
+        it('MAP-02: leads on up a ramp whose one node is at its foot', () => {
+            const ramp: Triangle3d[] = [
+                [at(4, 0, 0), at(16, 6, 0), at(4, 0, 4)],
+                [at(16, 6, 0), at(16, 6, 4), at(4, 0, 4)],
+            ];
+            const ground = { section: 1, floors: [...rect(0, 0, 4, 4), ...ramp], walls: [] };
+            const graphs = levelNavGraphs({
+                pad: { nodes: [at(2, 0, 2)], links: [] },
+                ground: [ground],
+                layers: [{ id: 'lower', rooms: [1] }],
+                bands: [{ slug: 'lower', yLo: -5, yHi: 20 }],
+                pins: [],
+            });
+            const heightAt = (x: number) => Math.max(0, (x - 4) / 2);
+            expect(follow(graphs, ['lower', 2.1, 0, 2.1], ['lower', 15.1, 5.55, 2.1], heightAt)).toBeLessThan(1.5);
+        });
+    });
+
+    it('MAP-02: ground on either side of a wall leads across it only where they touch', () => {
+        /* a ramp beside a ledge, a wall between them all along */
+        const ramp: Triangle3d[] = [
+            [at(0, 0, 0), at(10, 2, 0), at(0, 0, 2)],
+            [at(10, 2, 0), at(10, 2, 2), at(0, 0, 2)],
+        ];
+        const wall: Triangle3d[] = [
+            [at(0, -1, 2), at(13, -1, 2), at(0, 6, 2)],
+            [at(13, -1, 2), at(13, 6, 2), at(0, 6, 2)],
+        ];
+        const floors = [...rect(-4, 0, 0, 4), ...ramp, ...rect(0, 2, 10, 4, 1)];
+        const graphs = graphsOf([{ section: 1, floors, walls: wall }], [at(-2, 0, 1)], []);
+        const crossings = (graphs['lower']?.links ?? []).map(l => l.a).filter(([x]) => x !== -2);
+        expect(crossings.length).toBeGreaterThan(0);
+        /* (past x = 10 is the rim of both, beyond the ground's end) */
+        expect(crossings.filter(([x, z]) => x < 10 && z >= 2)).toEqual([]);
     });
 
     it('MAP-02: a climb costs its height too, so no route rides a lift up and down to save a step', () => {
@@ -298,9 +359,11 @@ describe('levelNavGraphs', () => {
         const pins = Object.values(spots).map(([layer, x, y, z]): PinSpot => ({ layer, world: [x, y, z] }));
         const graphs = graphsOf([lower], nodes, [], pins);
         const from: Spot = ['lower', 9.6, 0, 1.1];
-        expect(wayBetween(graphs, from, spots.over)).toEqual(['9,2 to upper']);
-        expect(wayBetween(graphs, from, spots.beside)).toEqual([]);
-        expect(wayBetween(graphs, from, spots.hull)).toEqual(['9,2']);
+        expect(wayBetween(graphs, from, spots.over)).toEqual(['8.25,2.25 to upper']);
+        /* led on to from the ground's edge, not back to a node */
+        expect(wayBetween(graphs, ['lower', 10.1, 0, 2.1], spots.beside)).toHaveLength(1);
+        expect(wayBetween(graphs, ['lower', 10.1, 0, 2.1], spots.beside)).not.toContain('9,2');
+        expect(follow(graphs, from, spots.hull)).toBeLessThan(1.3);
         expect(areaAt(graphs, spots.far)).toBeUndefined();
         expect(areaAt(graphs, spots.high)).toBeUndefined();
     });

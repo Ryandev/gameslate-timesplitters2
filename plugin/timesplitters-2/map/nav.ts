@@ -1,8 +1,10 @@
 import type { MapLayer, NavArea, NavGraph, NavLink } from '@gameslate/sdk';
 import { floorForY } from './landmarks.js';
 import type { FloorBand } from './landmarks.js';
+import { Columns, Patches, between, isPassed, touches } from './ground-patches.js';
+import type { Patch, Touch, Way } from './ground-patches.js';
 import type { PadGraph, Vec3 } from './pak.js';
-import { CELL_M, cellOf, centreOf, groundCells } from './walk-cells.js';
+import { CELL_M, Walls, cellOf, centreOf, groundCells } from './walk-cells.js';
 import type { GroundCell, SectionGround } from './walk-cells.js';
 
 /*
@@ -12,33 +14,13 @@ import type { GroundCell, SectionGround } from './walk-cells.js';
  * is cut into patches, each the ground nearest one node on foot and, of that, nearest one of its
  * links, at about one height; from a patch the ways on are its link's middle and its node, so a
  * player between two nodes is led along the link they're on, and round the corner at its end.
- * Ground a link runs over leads on along that link too, whichever node it's nearest: a player
- * following a route is never turned back to go by another node.
+ * Ground a link runs over leads on along that link too, whichever node it's nearest, and ground cut
+ * by height, or by a link passing over, leads on where the parts touch: a player following a route
+ * is never turned back to start again from a node.
  * Every door and lift counts as working: all ten levels' links are open as the pad file has them.
  */
 
 type Xz = [number, number];
-
-/* One end's half of a way: the way's place in the level's ways, and which end. */
-interface Half {
-    way: number;
-    end: 0 | 1;
-}
-
-/* A stretch of ground: one node's, on one floor, at about one height, leading on by these halves. */
-interface Patch {
-    node: number;
-    halves: readonly Half[];
-    layer: string;
-    cells: GroundCell[];
-}
-
-/* A link between two nodes, and which ways it's walked. */
-interface Way {
-    ends: readonly [number, number];
-    forth: boolean;
-    back: boolean;
-}
 
 export interface NavInput {
     pad: PadGraph;
@@ -66,14 +48,9 @@ const PIN_HEIGHT_M = 8;
 
 /* Ground this far above or below a pin is what it stands on. */
 const PIN_STANDS_M = 1.5;
-/* A patch's heights: less than a storey, so the app can tell a ramp from the floor over it. */
-const PATCH_HEIGHT_M = 1.5;
 
 const MM_PER_M = 1000;
 const round3 = (v: number): number => Math.round(v * MM_PER_M) / MM_PER_M;
-/* Ground this close to a link's line, and to its height there, is ground the link runs over. */
-const LINE_REACH_M = 0.75;
-const LINE_HEIGHT_M = 1.5;
 /* What changing floors costs, or a route would flicker between two that overlap. */
 const FLOOR_CHANGE_M = 0.5;
 
@@ -125,77 +102,6 @@ function waysOf({ links }: PadGraph): Way[] {
     return [...ways.values()];
 }
 
-/* How far a cell is, on the plan, from the straight line between two nodes. */
-function offLine(cell: GroundCell, a: Vec3, b: Vec3): number {
-    const [x, z] = [centreOf(cell.ix) - a.x, centreOf(cell.iz) - a.z];
-    const [dx, dz] = [b.x - a.x, b.z - a.z];
-    const length2 = dx * dx + dz * dz;
-    const t = length2 === 0 ? 0 : Math.min(1, Math.max(0, (x * dx + z * dz) / length2));
-    return Math.hypot(x - t * dx, z - t * dz);
-}
-
-/** Cells by the column they're in. */
-class Columns {
-    private readonly byKey = new Map<string, GroundCell[]>();
-
-    constructor(cells: readonly GroundCell[]) {
-        for (const cell of cells) {
-            const key = `${cell.ix},${cell.iz}`;
-            const column = this.byKey.get(key);
-            if (column) column.push(cell);
-            else this.byKey.set(key, [cell]);
-        }
-    }
-
-    at(ix: number, iz: number): readonly GroundCell[] {
-        return this.byKey.get(`${ix},${iz}`) ?? [];
-    }
-
-    /** What a node stands on: its column's cell nearest its height, else its own spot. */
-    under(at: Vec3): Pick<GroundCell, 'section' | 'y'> {
-        const column = [...this.at(cellOf(at.x), cellOf(at.z))];
-        const [nearest] = column.sort((a, b) => Math.abs(a.y - at.y) - Math.abs(b.y - at.y));
-        return nearest ?? { section: null, y: at.y };
-    }
-
-    /** The cells within reach of a point, across and up or down. */
-    *round(at: Vec3): Generator<GroundCell> {
-        const reach = Math.ceil(LINE_REACH_M / CELL_M);
-        const [x, z] = [cellOf(at.x), cellOf(at.z)];
-        for (let iz = z - reach; iz <= z + reach; iz++)
-            for (let ix = x - reach; ix <= x + reach; ix++) {
-                if (Math.hypot(centreOf(ix) - at.x, centreOf(iz) - at.z) > LINE_REACH_M) continue;
-                for (const cell of this.at(ix, iz))
-                    if (Math.abs(cell.y - at.y) <= LINE_HEIGHT_M) yield cell;
-            }
-    }
-}
-
-const between = (a: Vec3, b: Vec3, t: number): Vec3 => ({
-    x: a.x + (b.x - a.x) * t,
-    y: a.y + (b.y - a.y) * t,
-    z: a.z + (b.z - a.z) * t,
-});
-
-/* The halves of the links that run over each cell. */
-function linesOver(columns: Columns, ways: readonly Way[], nodes: readonly Vec3[]): Map<GroundCell, Half[]> {
-    const over = new Map<GroundCell, Half[]>();
-    ways.forEach(({ ends }, way) => {
-        const [a, b] = ends.map(n => nodes[n]);
-        if (!a || !b) return;
-        const steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / CELL_M));
-        for (let i = 0; i <= steps; i++) {
-            const end = i * 2 <= steps ? 0 : 1;
-            for (const cell of columns.round(between(a, b, i / steps))) {
-                const halves = over.get(cell) ?? [];
-                if (!halves.some(h => h.way === way)) halves.push({ way, end });
-                over.set(cell, halves);
-            }
-        }
-    });
-    return over;
-}
-
 /** The level's floors: which one a cell of ground is on. */
 class Floors {
     private readonly ofSection: ReadonlyMap<number, string>;
@@ -218,64 +124,6 @@ class Floors {
     }
 }
 
-/* Cells as few groups as each is at about one height. */
-function byHeight(cells: readonly GroundCell[]): GroundCell[][] {
-    const groups: { from: number; cells: GroundCell[] }[] = [];
-    for (const cell of [...cells].sort((a, b) => a.y - b.y)) {
-        const group = groups.at(-1);
-        if (group && cell.y - group.from <= PATCH_HEIGHT_M) group.cells.push(cell);
-        else groups.push({ from: cell.y, cells: [cell] });
-    }
-    return groups.map(g => g.cells);
-}
-
-/** The ground as patches. */
-class Patches {
-    private readonly byKey = new Map<string, Patch>();
-    private readonly halvesAt = new Map<number, Half[]>();
-    private readonly over: ReadonlyMap<GroundCell, readonly Half[]>;
-
-    constructor(
-        columns: Columns,
-        private readonly nodes: readonly Vec3[],
-        private readonly ways: readonly Way[],
-    ) {
-        this.over = linesOver(columns, ways, nodes);
-        ways.forEach(({ ends: [a, b] }, way) => {
-            this.halvesAt.set(a, [...(this.halvesAt.get(a) ?? []), { way, end: 0 }]);
-            this.halvesAt.set(b, [...(this.halvesAt.get(b) ?? []), { way, end: 1 }]);
-        });
-    }
-
-    add(layer: string, cell: GroundCell): void {
-        const halves = this.halvesBy(cell);
-        const key = [layer, cell.node, ...halves.map(h => `${h.way}/${h.end}`)].join(' ');
-        const patch = this.byKey.get(key);
-        if (patch) patch.cells.push(cell);
-        else this.byKey.set(key, { node: cell.node, halves, layer, cells: [cell] });
-    }
-
-    all(): Patch[] {
-        return [...this.byKey.values()].flatMap(({ cells, ...patch }) =>
-            byHeight(cells).map(level => ({ ...patch, cells: level })),
-        );
-    }
-
-    /* the way of its node a cell is nearest, and those that run over it */
-    private halvesBy(cell: GroundCell): Half[] {
-        let best: Half | undefined;
-        let bestGap = Infinity;
-        for (const half of this.halvesAt.get(cell.node) ?? []) {
-            const [a, b] = (this.ways[half.way]?.ends ?? []).map(n => this.nodes[n]);
-            const gap = a && b ? offLine(cell, a, b) : Infinity;
-            if (gap < bestGap) [best, bestGap] = [half, gap];
-        }
-        const over = this.over.get(cell) ?? [];
-        const own = best && !over.some(h => h.way === best.way) ? [best] : [];
-        return [...own, ...over].sort((a, b) => a.way - b.way);
-    }
-}
-
 /* The ground nearest a pin, if any is within reach of it. */
 function groundBy(cells: readonly GroundCell[], [x, y, z]: PinSpot['world']): GroundCell | undefined {
     let best: GroundCell | undefined;
@@ -289,20 +137,34 @@ function groundBy(cells: readonly GroundCell[], [x, y, z]: PinSpot['world']): Gr
     return best;
 }
 
-/** The level's ground in patches, and a spot for each pin that stands on none on its own floor. */
-function patchesOf({ pad, pins }: NavInput, ways: readonly Way[], ground: { cells: GroundCell[]; columns: Columns; floors: Floors }) {
-    const { cells, columns, floors } = ground;
-    const patches = new Patches(columns, pad.nodes, ways);
-    for (const cell of cells) for (const layer of floors.allOf(cell)) patches.add(layer, cell);
+/**
+ * The level's ground in patches and where they touch, with a patch of its own for each pin that
+ * stands on none on its own floor, come to from the ground nearest it.
+ */
+function patchesOf(
+    { pad, pins, ground }: NavInput,
+    ways: readonly Way[],
+    { cells, columns, floors }: { cells: GroundCell[]; columns: Columns; floors: Floors },
+): { patches: Patch[]; touching: Touch[] } {
+    const cut = new Patches(columns, pad.nodes, ways);
+    for (const cell of cells) for (const layer of floors.allOf(cell)) cut.add(layer, cell);
+    const patches = cut.all();
+    const touching = touches(patches, ways, { columns, walls: new Walls(ground) });
     for (const { layer, world } of pins) {
         const [ix, iz] = [cellOf(world[0]), cellOf(world[2])];
         const stands = columns
             .at(ix, iz)
             .some(c => Math.abs(c.y - world[1]) <= PIN_STANDS_M && floors.allOf(c).has(layer));
         const near = stands ? undefined : groundBy(cells, world);
-        if (near) patches.add(layer, { ix, iz, y: world[1], section: null, node: near.node });
+        if (!near) continue;
+        const on = [layer, floors.of(near)].map(l => patches.findIndex(p => p.layer === l && p.cells.includes(near)));
+        const from = on.find(i => i >= 0);
+        const at = { x: centreOf(near.ix), y: near.y, z: centreOf(near.iz) };
+        if (from !== undefined) touching.push({ patches: [from, patches.length], at });
+        const spot = { ix, iz, y: world[1], section: null, node: near.node };
+        patches.push({ node: near.node, halves: [], layer, cells: [spot] });
     }
-    return patches.all();
+    return { patches, touching };
 }
 
 /* An area, by its floor and its place in that floor's graph. */
@@ -343,15 +205,14 @@ class Graphs {
 
 /*
  * How much longer the second half of a way is than on the plan, for the climb of all of it: the app
- * measures routes on the plan, and would ride a lift up and down again to save a step.
+ * measures routes on the plan, and would ride a lift up and down again to save a step. (A way straight
+ * up has no length on the plan to make longer, so it stays free.)
  */
 function climbFactor(a: Vec3, b: Vec3): number {
     const plan = Math.hypot(b.x - a.x, b.z - a.z) / 2;
     const climb = Math.hypot(plan * 2, b.y - a.y) - plan * 2;
     return plan === 0 ? 1 : round3(1 + climb / plan);
 }
-
-const spotKey = (layer: string, ix: number, iz: number) => [layer, ix, iz].join(' ');
 
 const meanHeight = (cells: readonly GroundCell[]): number =>
     cells.reduce((sum, c) => sum + c.y, 0) / cells.length;
@@ -389,34 +250,42 @@ export function levelNavGraphs(input: NavInput): Record<string, NavGraph> {
         }
         return { at, kind, place, leaves: [forth, back], arrives: [back, forth] };
     });
-    const pinSpots = new Set(
-        input.pins.map(({ layer, world: [x, , z] }) => spotKey(layer, cellOf(x), cellOf(z))),
+    const { patches, touching } = patchesOf(input, ways, { cells, columns, floors });
+    const places = patches.map(({ layer, cells: on }) =>
+        graphs.area(layer, { floor: meanHeight(on), loops: outlines(on) }),
     );
-    for (const patch of patchesOf(input, ways, { cells, columns, floors })) {
-        const loops = outlines(patch.cells);
-        const place = graphs.area(patch.layer, { floor: meanHeight(patch.cells), loops });
+    const joined = new Set<number>();
+    for (const { patches: pair, at } of touching) {
+        const [a, b] = pair.map(i => places[i]);
+        if (!a || !b) continue;
+        for (const i of pair) joined.add(i);
+        graphs.link(a, b, { at, kind: 'walk' });
+        graphs.link(b, a, { at, kind: 'walk' });
+    }
+    patches.forEach((patch, i) => {
+        const place = places[i];
+        if (!place) return;
         const own = stopAt(patch.node);
         graphs.link(place, own.place, { at: own.at, kind: 'walk' });
         /*
-         * Ways in, for a route that ends here. Where another node's link passes over, a way in would
-         * also be a short cut between links that don't meet, so only ground with a pin has one.
+         * Ways in, for a route that ends here. Ground under another node's link is come to over the
+         * ground beside it: straight from its node would cut across to that link.
          */
-        const passed = patch.halves.some(h => ways[h.way]?.ends[h.end] !== patch.node);
-        const pinned = patch.cells.some(c => pinSpots.has(spotKey(patch.layer, c.ix, c.iz)));
-        if (!passed || pinned) graphs.link(own.place, place, { at: own.at, kind: 'walk' });
+        const passed = isPassed(patch, ways);
+        if (!passed || !joined.has(i)) graphs.link(own.place, place, { at: own.at, kind: 'walk' });
         for (const { way, end } of patch.halves) {
             const mid = middles[way];
             const node = ways[way]?.ends[end];
             if (!mid || node === undefined) continue;
             if (mid.leaves[end]) graphs.link(place, mid.place, mid);
             /* from two links' middles it would cut the corner between them */
-            if (mid.arrives[end] && (passed ? pinned : patch.halves.length === 1))
+            if (mid.arrives[end] && !passed && patch.halves.length === 1)
                 graphs.link(mid.place, place, mid);
             /* on to the end it's by, but never back up a drop */
             const stop = stopAt(node);
             if (mid.arrives[end] && node !== patch.node)
                 graphs.link(place, stop.place, { at: stop.at, kind: 'walk' });
         }
-    }
+    });
     return graphs.byLayer;
 }

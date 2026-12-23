@@ -63,7 +63,7 @@ panels:
 - **Geometry & Camera**: Multi-floor schematic vector floorplans (`1` to `3` vertical layers per Story level) with pan/zoom and two-finger 2D rotation.
 - **Live Entities**: Player position (in metres), heading, and room/section ID, plus up to active enemies and Story Mode friendly characters/hostages (`chrPoolPtr`) as live map markers.
 - **Pins**: Story objectives, exits, custom player notes, and each level's weapon, ammo and armour pickups (Weapons, Ammo and Armour in Map Options), each shown only on the difficulties the game places it on (`map/pickups.ts`: the setup's pickup list in the exe, placed by the level's pad file).
-- **Wayfinding (MAP-02)**: a route to a pin or a waypoint runs along the lines the game's own characters walk, up and down the floors (`map/nav.ts`: the pathing nodes and links of the level's pad file; `map/walk-cells.ts` gives each node the ground nearest it on foot, round the level's walls). A drop the game's characters only take one way is never routed back up. Building all ten levels takes a few minutes, up to about a minute each.
+- **Wayfinding (MAP-02)**: a route to a pin or a waypoint runs along the lines the game's own characters walk, up and down the floors (`map/nav.ts`: the pathing nodes and links of the level's pad file; `map/walk-cells.ts` gives each node the ground nearest it on foot, round the level's walls; `map/ground-patches.ts` cuts it by the links that run over it). A drop the game's characters only take one way is never routed back up. Building all ten levels takes a few minutes, up to about a minute each.
 
 ## Vitals, Inventory, Missions & Reference
 

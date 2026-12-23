@@ -31,7 +31,7 @@ export const CELL_M = 0.5;
 /* Two floors nearer than this in one column are one (strips of two sections meeting). */
 const SAME_FLOOR_M = 0.4;
 /* The most one cell may rise to the next: stairs and the steepest slope drawn as floor. */
-const MAX_STEP_M = 1;
+export const MAX_STEP_M = 1;
 /* Walls count where they cross a walker's chest, so kerbs and lintels don't. */
 const CHEST_M = 1;
 /* A node may hang this far over (or under) the floor it stands on. */
