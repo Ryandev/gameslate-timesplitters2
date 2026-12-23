@@ -7,8 +7,9 @@
  * A prop's flags word (+4) says which difficulties it is placed on: 0x80 Easy, 0x100 Normal,
  * 0x200 Hard. Checked against four walkthrough counts: Wild West's wanted posters (3 Easy, 5
  * Normal), AtomSmasher's bombs (4 Easy, 5 Normal), Chicago's whisky barrels (3 Easy, 4 Normal)
- * and the wagon you may simply shoot on Easy (Easy only). Points' flags are not known to follow
- * it, so a pin on a point is on every difficulty.
+ * and the wagon you may simply shoot on Easy (Easy only). A point's flags word (+4) holds the same
+ * bits: level load passes each point's +4 to the props' placement check (0x14114ffea, then
+ * 0x14114dcc8, which in Story tests 0x80, 0x100 or 0x200 by the difficulty, 0x14114dd6a-dd91).
  */
 import type { PeImage } from '../exe.js';
 import { num, pyRound } from '../py/py.js';
@@ -40,7 +41,7 @@ const LISTS: Record<PinSource['list'], { field: number; stride: number; position
 /* a list field: u64 pointer, u32 count */
 const LIST_FIELD_BYTES = 12;
 const POSITION_BYTES = 12;
-const PROP_FLAGS_OFFSET = 4;
+const FLAGS_OFFSET = 4;
 const DIFFICULTY_BITS: readonly (readonly [string, number])[] = [
     ['easy', 0x80],
     ['normal', 0x100],
@@ -54,8 +55,8 @@ type Vec = readonly [number, number, number];
 
 interface Entry {
     position: Vec;
-    /** the difficulties a prop is placed on; undefined for a point */
-    difficulties?: readonly string[];
+    /** the difficulties the entry is placed on */
+    difficulties: readonly string[];
 }
 
 function readEntry(exe: PeImage, setup: bigint, { list, index }: PinSource): Entry {
@@ -67,16 +68,15 @@ function readEntry(exe: PeImage, setup: bigint, { list, index }: PinSource): Ent
     const entry = pointer + BigInt(index * layout.stride);
     const p = viewOf(exe.readVa(entry + BigInt(layout.position), POSITION_BYTES));
     const position: Vec = [p.getFloat32(0, true), p.getFloat32(4, true), p.getFloat32(8, true)];
-    if (list === 'points') return { position };
-    const flags = viewOf(exe.readVa(entry + BigInt(PROP_FLAGS_OFFSET), 4)).getUint32(0, true);
+    const flags = viewOf(exe.readVa(entry + BigInt(FLAGS_OFFSET), 4)).getUint32(0, true);
     const difficulties = DIFFICULTY_BITS.filter(([, bit]) => (flags & bit) !== 0).map(([d]) => d);
-    if (difficulties.length === 0) throw new Error(`setup props[${index}] is placed on no difficulty`);
+    if (difficulties.length === 0) throw new Error(`setup ${list}[${index}] is placed on no difficulty`);
     return { position, difficulties };
 }
 
 /* The difficulties a pin's entries share, or undefined when it stands on every difficulty. */
 function pinDifficulties(id: string, entries: readonly Entry[]): readonly string[] | undefined {
-    const sets = entries.map(e => (e.difficulties ?? DIFFICULTY_BITS.map(([d]) => d)).join(','));
+    const sets = entries.map(e => e.difficulties.join(','));
     if (new Set(sets).size > 1) {
         throw new Error(`pin ${id} stands on entries placed on different difficulties`);
     }

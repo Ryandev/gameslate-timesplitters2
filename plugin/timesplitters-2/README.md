@@ -86,7 +86,6 @@ panels:
 - **Not shown:** ammo isn't read: the only counters are health and armour, and the inventory is partial (the Story gadgets and the weapons carried).
 - **Not shown:** the map has no wayfinding routes and shows no other players; the AI gets no summary of the live state (front matter: `wayfinding: false`, `rivalsOrPlayers: none`, `stateFacts: false`).
 - **Not shown:** Ref has no Story So Far: the pack reads no save (which missions are beaten), only the mission being played, and a part gated on that would close again in the menu. Nothing in Ref tells more than the opening, and the people Cortez becomes in each era aren't named. A gate that stays open would need a read of which missions the profile has beaten, which no offset in `offsets.ts` maps yet: the game's end-of-mission code shows where the profile keeps it (gameslate-timesplitters2#2), and a PC run must confirm the read before it ships.
-- **Can be wrong:** 2 of the 66 pins, the Dam Crest and the Time Portal, stand on setup points whose difficulty flags aren't known, so they show on every difficulty (`map/pins.ts`).
 - **Can be wrong:** How to Play gives the PlayStation 2 pad's Classic layout, from the console sources; no source gives the Win64 port's own buttons, and they weren't checked on the PC.
 - **Not supported:** GameCube, PS2 and Xbox builds in an emulator (only the native Win64 port).
 

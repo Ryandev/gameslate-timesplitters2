@@ -63,6 +63,25 @@ describe('readStoryPins', () => {
         expect(() => readStoryPins(short, 35)).toThrow('setup props has 10 entries, not 20');
     });
 
+    describe("a point's difficulty bits, the props' own", () => {
+        const crest = (pointFlags: Record<number, number>) =>
+            readStoryPins(peWith(l => (l === 35 ? { ...farLists(), pointFlags } : farLists())), 35).find(
+                p => p.id === 'dam_crest',
+            );
+
+        it.each([
+            ['Hard only', 0x200, ['hard']],
+            ['Normal and Hard, with its callback bit', 0x1300, ['normal', 'hard']],
+        ])('gives a pin on a point placed on %s those difficulties', (_, flags, expected) => {
+            expect(crest({ 0: flags })?.difficulties).toEqual(expected);
+        });
+
+        it('leaves a point on all three without a list, and refuses one on none', () => {
+            expect(crest({ 0: 0x1380 })).not.toHaveProperty('difficulties');
+            expect(() => crest({ 0: 0x1000 })).toThrow('setup points[0] is placed on no difficulty');
+        });
+    });
+
     describe("a prop's difficulty bits (0x80 Easy, 0x100 Normal, 0x200 Hard)", () => {
         const withFlags = (propFlags: Record<number, number>): PeImage =>
             peWith(levelId => (levelId === 35 ? { ...farLists(), propFlags } : farLists()));

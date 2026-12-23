@@ -14,6 +14,8 @@ export interface SetupLists {
     points: readonly Vec[];
     /** props' flags words by index; a prop not named is on every difficulty */
     propFlags?: Readonly<Record<number, number>>;
+    /** points' flags words by index; a point not named is on every difficulty */
+    pointFlags?: Readonly<Record<number, number>>;
     /**
      * the setup's objectives: a label (given a text id and written to the text table) or a raw
      * text id; by default one made-up label per objective the mission lists
@@ -27,7 +29,7 @@ const defaultObjectives = (levelId: number): string[] =>
         (_, i) => `Test objective ${i + 1}\nof level ${levelId}`,
     );
 
-/* a prop placed on Easy, Normal and Hard */
+/* an entry placed on Easy, Normal and Hard */
 const ALL_DIFFICULTIES = 0x380;
 
 const IMAGE_BASE = 0x140000000n;
@@ -119,9 +121,9 @@ export function makeTs2Exe(
     };
     for (const [levelId, va] of STORY_SETUP_VA) {
         const setupRva = Number(va - IMAGE_BASE);
-        const { props, points, propFlags, objectives } = lists(levelId);
+        const { props, points, propFlags, pointFlags, objectives } = lists(levelId);
         writeList(setupRva, 0x10, 64, 12, props, i => propFlags?.[i] ?? ALL_DIFFICULTIES);
-        writeList(setupRva, 0xb0, 40, 16, points);
+        writeList(setupRva, 0xb0, 40, 16, points, i => pointFlags?.[i] ?? ALL_DIFFICULTIES);
         writeObjectives(setupRva, objectives ?? defaultObjectives(levelId));
     }
     if (next > SECTION_RVA + SECTION_BYTES) throw new Error('fixture lists overflow the section');
