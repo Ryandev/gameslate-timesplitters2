@@ -2,7 +2,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { decodeHeights, GameManifestSchema, isValidAssetOutput, LocationMetaSchema, mergeLocalAssets } from '@gameslate/sdk';
 import type { AssetOutput, FloorplanDrawingOutput, InputFile } from '@gameslate/sdk';
+import { currentLocationFirst } from '@gameslate/sdk/assets-core';
 import { describe, expect, it } from 'vitest';
+import assets from '../assets.js';
 import { NO_EXE_NOTE, NO_PAKS_NOTE, ts2Extractor } from './assets.js';
 import { farLists, makeTs2Exe } from './fixtures/exe.js';
 import { bytesInput, latin1, makePak } from './fixtures/files.js';
@@ -79,8 +81,8 @@ describe('ts2Extractor.listAssets', () => {
             'folder',
         );
         expect(list.assets).toHaveLength(STORY_MISSIONS.length);
-        expect(list.assets).toContainEqual({ id: 'siberia', label: 'Oblask Dam, Siberia map' });
-        expect(list.assets).toContainEqual({ id: 'chicago', label: 'Downtown Chicago objectives' });
+        expect(list.assets).toContainEqual({ id: 'siberia', label: 'Oblask Dam, Siberia map', locations: ['siberia'] });
+        expect(list.assets).toContainEqual({ id: 'chicago', label: 'Downtown Chicago objectives', locations: ['chicago'] });
         expect(list.notes).toHaveLength(STORY_MISSIONS.length - 1);
         expect(list.notes).toContain(
             "Downtown Chicago: no pak holds level 20 (its Story pak is l_20_ST.pak), so it gets its objectives' labels but no map.",
@@ -91,14 +93,14 @@ describe('ts2Extractor.listAssets', () => {
         const xbrOnly = makePak([['bg/level35/level35.xbr', makeXbr(SECTIONS)]]);
         const list = ts2Extractor().listAssets([bytesInput('l_35_ST.pak', xbrOnly), ts2Exe()], 'files');
         expect(list.notes).toEqual([NO_PAKS_NOTE]);
-        expect(list.assets).toContainEqual({ id: 'siberia', label: 'Oblask Dam, Siberia objectives' });
+        expect(list.assets).toContainEqual({ id: 'siberia', label: 'Oblask Dam, Siberia objectives', locations: ['siberia'] });
     });
 
     it("MISSIONS-02: offers every mission's objectives from the exe alone, saying where the paks come from", () => {
         const list = ts2Extractor().listAssets([ts2Exe()], 'folder');
         expect(list.notes).toEqual([NO_PAKS_NOTE]);
         expect(list.assets).toEqual(
-            STORY_MISSIONS.map(m => ({ id: m.locationId, label: `${m.name} objectives` })),
+            STORY_MISSIONS.map(m => ({ id: m.locationId, label: `${m.name} objectives`, locations: [m.locationId] })),
         );
     });
 
@@ -112,7 +114,7 @@ describe('ts2Extractor.listAssets', () => {
             });
         }
         expect(ts2Extractor().listAssets([siberiaPak(), ts2Exe('game.EXE')], 'files').assets).toContainEqual(
-            { id: 'siberia', label: 'Oblask Dam, Siberia map' },
+            { id: 'siberia', label: 'Oblask Dam, Siberia map', locations: ['siberia'] },
         );
     });
 
@@ -121,6 +123,16 @@ describe('ts2Extractor.listAssets', () => {
             assets: [],
             notes: [NO_PAKS_NOTE, NO_EXE_NOTE],
         });
+    });
+
+    it('MAP-07: each part names its own mission, so the core builds the one being played first', () => {
+        const extractor = assets.extractors.get('timesplitters-2')?.();
+        if (!extractor) throw new Error('no extractor for timesplitters-2');
+        const parts = extractor.listAssets([siberiaPak(), ts2Exe()], 'folder').assets;
+        for (const { locationId } of STORY_MISSIONS) {
+            expect(parts.filter(p => p.locations?.includes(locationId)).map(p => p.id)).toEqual([locationId]);
+            expect(currentLocationFirst(parts, locationId)[0]?.id).toBe(locationId);
+        }
     });
 
     it('refuses two paks holding the same level, naming both', () => {

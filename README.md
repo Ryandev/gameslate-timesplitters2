@@ -40,6 +40,9 @@ inside `gamehf2/lsao_cached.pak`) and writes, into local-assets:
 - each Story mission's objectives with the game's own labels, read from the same exe's text
   table, over the registry's numbered ones. The exe alone (no paks) gives these too.
 
+A build starts with the mission being played: each part names it in `locations`, which the core
+orders by (sdk 0.23.0).
+
 Only players who have extracted the Story paks from `lsao_cached.pak` get a map (the map is
 `partial`; see the game's README).
 

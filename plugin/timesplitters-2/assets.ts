@@ -113,9 +113,11 @@ export function ts2Extractor(): AssetExtractor {
                 return { assets: [], notes: found.size === 0 ? [NO_PAKS_NOTE, NO_EXE_NOTE] : [NO_EXE_NOTE] };
             }
             return {
+                /* each names its mission, so the core builds the one being played first (MAP-51 there) */
                 assets: STORY_MISSIONS.map(m => ({
                     id: m.locationId,
                     label: found.has(m.locationId) ? `${m.name} map` : `${m.name} objectives`,
+                    locations: [m.locationId],
                 })),
                 notes:
                     found.size === 0

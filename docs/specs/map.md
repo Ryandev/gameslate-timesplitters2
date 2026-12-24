@@ -18,5 +18,7 @@ What the Story maps pin, built on the player's PC from their own exe and level p
   left out of the shaded ground.
 - **MAP-06** The shaded map draws as walls the upright surfaces that stand at waist height over the
   ground they face: no kerbs, steps or lintels.
+- **MAP-07** A build of the maps starts with the Story mission being played, then the others.
+  _(the maintainer, 2026-12-24; the core's MAP-51)_
 - A device that can't shade draws the flat map of before: the floor's sections over the level's
   others, dimmed.
