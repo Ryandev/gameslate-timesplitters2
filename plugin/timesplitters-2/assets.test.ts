@@ -10,6 +10,7 @@ import { farLists, makeTs2Exe } from './fixtures/exe.js';
 import { bytesInput, latin1, makePak } from './fixtures/files.js';
 import { makeLevelPak, makeXbr } from './fixtures/level.js';
 import type { Section } from './fixtures/level.js';
+import { TS2_LEVEL_IDS } from './ids.js';
 import { STORY_MISSIONS } from './stages.js';
 
 const SIBERIA = 35;
@@ -129,7 +130,9 @@ describe('ts2Extractor.listAssets', () => {
         const extractor = assets.extractors.get('timesplitters-2')?.();
         if (!extractor) throw new Error('no extractor for timesplitters-2');
         const parts = extractor.listAssets([siberiaPak(), ts2Exe()], 'folder').assets;
-        for (const { locationId } of STORY_MISSIONS) {
+        for (const { levelId, locationId } of STORY_MISSIONS) {
+            /* the id the live state gives the level */
+            expect(TS2_LEVEL_IDS[levelId]).toBe(locationId);
             expect(parts.filter(p => p.locations?.includes(locationId)).map(p => p.id)).toEqual([locationId]);
             expect(currentLocationFirst(parts, locationId)[0]?.id).toBe(locationId);
         }
