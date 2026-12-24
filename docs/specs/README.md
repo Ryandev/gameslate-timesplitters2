@@ -31,3 +31,4 @@ to TimeSplitters 2 is here.
 | `missions.md` | The Story objectives' labels in Missions |
 | `map.md` | What the Story maps pin |
 | `manual.md` | Ref read like the game's manual |
+| `pictures.md` | The Inventory's and Ref's pictures |

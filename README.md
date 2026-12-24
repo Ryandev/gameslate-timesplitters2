@@ -20,7 +20,7 @@ and `.claude/rules/` the rules they cite.
 
 | Game | Builds | Map & Layers | Camera | Live on Map | Pins & Wayfind | Inventory & Missions | Ref & AI |
 |---|---|---|---|---|---|---|---|
-| [TimeSplitters 2](plugin/timesplitters-2/README.md) | `8a9aa6d9…` (live) | 2D surfaces · multi-floor | pan/zoom, 2D rotate | player (heading+room), enemies (dots), NPCs (dots) | exits, items, objectives, notes | items (partial)+gear; missions (main) | ref (3), chips, hints, wayfind UI |
+| [TimeSplitters 2](plugin/timesplitters-2/README.md) | `8a9aa6d9…` (live) | 2D surfaces · multi-floor | pan/zoom, 2D rotate | player (heading+room), enemies (dots), NPCs (dots) | exits, items, objectives, notes | items (partial)+gear+game icons; missions (main) | ref (3), chips, hints, wayfind UI |
 
 <!-- gameslate:support-table:end -->
 

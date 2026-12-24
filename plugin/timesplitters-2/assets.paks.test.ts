@@ -21,6 +21,7 @@ import { groundLookup } from './map/surface.js';
 import type { Triangle3 } from './map/surface.js';
 import { readStoryPickups } from './map/pickups.js';
 import { bytesInput } from './fixtures/files.js';
+import { ITEM_MODELS, PERSON_MODELS } from './pictures/subjects.js';
 import { STORY_MISSIONS } from './stages.js';
 
 /*
@@ -114,6 +115,9 @@ describe.skipIf(!PAKS_DIR || !EXE)(
         const floorplans = new Set(
             outputs.filter(o => o.kind === 'floorplan').map(o => `${LOCAL_BASE}/maps/${o.id}.svg`),
         );
+
+        /* PICTURES-01, PICTURES-02: each model is in the paks, and draws */
+        expect(outputs.filter(o => o.kind === 'image').map(o => o.id)).toEqual([...Object.keys(ITEM_MODELS), ...Object.keys(PERSON_MODELS)]);
 
         for (const o of outputs) {
             if (o.kind !== 'floorplan') continue;

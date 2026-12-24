@@ -36,7 +36,7 @@ panels:
     items: partial
     equipment: true
     counters: true
-    icons: glyphs
+    icons: rom
   missions:
     main: true
     side: false
@@ -56,6 +56,7 @@ panels:
 
 - **Supported Build (`8a9aa6d9…`)**: TimeSplitters 2 native Win64 port inside *Homefront: The Revolution* (with TS2 Redux under Proton), matched by PE build ID and read at verified RVAs (`plugin/timesplitters-2/offsets.ts`).
 - **Map Assets**: built on the player's PC by the asset extractor (`assets.ts`; the cog's build button, or `gameslate extract-assets timesplitters-2`) from their own files: the Story level paks (P8CK `l_<level>_ST.pak`) give one schematic floorplan per floor and the location's layers, rooms, affine and calibration points for each of the 10 Story missions (`siberia`, `chicago`, `notre_dame`, `planet_x`, `neotokyo`, `wild_west`, `atom_smasher`, `aztec_ruins`, `robot_factory`, `space_station`); `TimeSplitters2.exe` (the TS2 Redux build `8a9aa6d9…`, in Homefront's `Bin64`) gives the objective and exit pins' positions and every Story objective's own label, read from each level's setup and the exe's text table (`objective-labels.ts`). The exe alone, with no paks, still gives all 10 missions their objectives' labels (no map). Choose the Homefront folder (its `Bin64` is read too), or the paks and the exe as files.
+- **Pictures** (PICTURES-01 to PICTURES-03, `pictures/`): after the maps, the same paks' models give the Inventory's and Ref's pictures. The paks hold no flat icon or portrait, so each is a still of the model itself (`ob/guns/*_promo.xbr`, `ob/chrs/*.xbr`), in its own textures, on a clear background. Like the maps, they need the exe among the files.
 - **Registry (committed)**: location names, objective ids numbered "Objective 1…" (until the player builds, when the exe's labels replace them) with their difficulty rules, pin ids and labels (naming the exe's setup entries they stand on, never positions), item names, chips and our own hints (`tools/registry.ts`, `yarn registry:build`). The local maps merge over it.
 
 ## Map
@@ -68,8 +69,8 @@ panels:
 ## Vitals, Inventory, Missions & Reference
 
 - **Vitals**: Health and armour meters, plus Easy / Normal / Hard difficulty.
-- **Inventory**: Story gadgets (`ElectroTool`, `Digital Camera`, `Temporal Uplink`) and equipped weapon state.
-- **The manual (Ref, MANUAL-01 to MANUAL-05)**: Ref reads like the game's manual (`manual.ts`, text in `manual-text.ts`), all shown from the start: Backstory (who you play, the Time Crystals and why they matter), Characters (Sergeant Cortez, Corporal Hart, the TimeSplitters) and How to Play (the PlayStation 2 pad's Classic layout; picking a mission and its difficulty; objectives, the crystal and the portal; the checkpoint; armour, health and ammo; gadgets; the profile). In our own words, every fact from two agreeing sources of the four read.
+- **Inventory**: Story gadgets (`ElectroTool`, `Digital Camera`, `Temporal Uplink`) and equipped weapon state, each with its picture once built.
+- **The manual (Ref, MANUAL-01 to MANUAL-05)**: Ref reads like the game's manual (`manual.ts`, text in `manual-text.ts`), all shown from the start: Backstory (who you play, the Time Crystals and why they matter), Characters (Sergeant Cortez, Corporal Hart, the TimeSplitters) and How to Play (the PlayStation 2 pad's Classic layout; picking a mission and its difficulty; objectives, the crystal and the portal; the checkpoint; armour, health and ammo; gadgets; the profile). In our own words, every fact from two agreeing sources of the four read. Each of the Characters has a picture once built; the TimeSplitters' is a Reaper Splitter, the kind most eras hold.
 - **Missions & AI**: Each Story objective under the game's own label once the player builds with their exe ("Objective 1…" before), live primary/secondary/bonus Story objective completion and numeric progress counters (e.g. cameras destroyed, hostages rescued, consoles activated), plus gadget AI chips and curated hints.
 
 ## Limitations
@@ -79,11 +80,8 @@ panels:
 - **Not shown:** Arcade League and Challenge maps outside the 10 Story missions have no floorplans.
 - **Not shown:** objective labels show as "Objective 1…" until the player builds from the cog with their `TimeSplitters2.exe` among the files (the game's text is never committed); then Missions shows the game's own labels. Maps built by 0.4.6 or earlier carry no labels: build again. A build keeps the difficulties each objective applies on as they were when it was built: after an update that changes them, build again.
 - **Not shown:** enemies have no pins (only live dots), and the Planet X pickups whose kind isn't known have none. Mission items (the disk, the club card, the crystals) show as their objectives' pins.
-- **Not shown:** pictures in the Inventory: the Story gadgets and the weapons carried are names
-  alone, as no picture is built. Any picture the game draws for them would come from its paks,
-  which ship encrypted inside `lsao_cached.pak` (see the map's line above), and no icon table in
-  `TimeSplitters2.exe` is mapped to the item ids. Building them would need that decrypt step and
-  the table first.
+- **Not shown:** the Inventory's and Ref's pictures until the player builds from the cog with their Story paks, which have to be extracted first (see the map's line above); everyone else sees names. A build made by 0.4.10 or earlier has none: build again.
+- **Not shown:** pictures of the Rocket Launcher, the Proximity Mine, the Brick and Unarmed: no Story pak holds a model of them, so they stay names. Two of a gun show one. The character select's own portraits aren't in the Story paks either, so Ref draws the models.
 - **Not shown:** ammo isn't read: the only counters are health and armour, and the inventory is partial (the Story gadgets and the weapons carried).
 - **Not shown:** the map has no wayfinding routes and shows no other players; the AI gets no summary of the live state (front matter: `wayfinding: false`, `rivalsOrPlayers: none`, `stateFacts: false`).
 - **Not shown:** Ref has no Story So Far: the pack reads no save (which missions are beaten), only the mission being played, and a part gated on that would close again in the menu. Nothing in Ref tells more than the opening, and the people Cortez becomes in each era aren't named. A gate that stays open would need a read of which missions the profile has beaten, which no offset in `offsets.ts` maps yet: the game's end-of-mission code shows where the profile keeps it (gameslate-timesplitters2#2), and a PC run must confirm the read before it ships.
@@ -95,3 +93,4 @@ panels:
 ## Verification
 
 - Verified live on ChimeraOS under Proton (`Homefront2_Release.exe` / TS2 Redux) and in `yarn ui:demo`.
+- Pictures: on 2026-12-24 all 35 items' and 3 characters' pictures, built in the core's sandbox from the ten Story paks, were looked at beside their names. Which model is which gun is checked against the exe's weapon table (`pictures/subjects.exe.test.ts`); the Digital Camera's was told by eye, as that table gives it a stand-in. They weren't compared with the running game's screen.

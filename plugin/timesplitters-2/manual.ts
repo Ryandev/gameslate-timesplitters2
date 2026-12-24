@@ -32,7 +32,8 @@ export const TS2_MANUAL: ReferenceSection[] = [
     {
         id: 'people',
         title: 'Characters',
-        entries: TS2_PEOPLE.map(e => entryOf('person', e)),
+        /* each one's picture is named by its entry's id (pictures/subjects.ts, PICTURES-02) */
+        entries: TS2_PEOPLE.map(e => entryOf('person', e)).map(e => ({ ...e, icon: e.id })),
     },
     {
         id: 'how_to_play',

@@ -9,6 +9,7 @@ import { readStoryPickups } from './map/pickups.js';
 import type { P8ck } from './map/pak.js';
 import { PINS_BUILD_ID, readStoryPins } from './map/pins.js';
 import { readObjectiveLabels } from './objective-labels.js';
+import { buildPictures, drawableSets, PICTURE_SETS } from './pictures/pictures.js';
 import { STORY_MISSIONS } from './stages.js';
 import type { StoryMission } from './stages.js';
 
@@ -18,7 +19,8 @@ import type { StoryMission } from './stages.js';
  * floor geometry and bounded by its pathing nodes; TimeSplitters2.exe gives the pins' positions
  * and the objectives' own labels, which replace the registry's numbered ones ("Objective 1"). The
  * exe alone still gives each mission its labels, as a location with no map: most players have no
- * extracted paks (README, Limitations).
+ * extracted paks (README, Limitations). The paks' models give the Inventory's and Ref's pictures,
+ * after the maps (pictures/pictures.ts).
  */
 
 const PAK_EXTENSION = /\.pak$/i;
@@ -32,6 +34,9 @@ export const NO_PAKS_NOTE =
     'No TimeSplitters 2 Story level paks found. Homefront: The Revolution keeps them encrypted ' +
     'inside gamehf2/lsao_cached.pak: extract its l_<level>_ST.pak files first, then choose them ' +
     'or their folder.';
+
+const undrawnNote = (n: number): string =>
+    `${n} of the pictures can't be drawn: their models are in Story paks that aren't among the files.`;
 
 interface StoryPak {
     file: InputFile;
@@ -96,7 +101,7 @@ function labelledObjectives(pe: PeImage, mission: StoryMission): ObjectiveMeta[]
 /** One extractor per run: it keeps each pak's directory between missions. */
 export function ts2Extractor(): AssetExtractor {
     const opened = new Map<InputFile, P8ck>();
-    const paksOf = (inputs: readonly InputFile[]): Map<string, StoryPak> => {
+    const openPaks = (inputs: readonly InputFile[]): StoryPak[] => {
         const paks: StoryPak[] = [];
         for (const file of inputs) {
             if (!PAK_EXTENSION.test(file.name) || !isP8ck(file)) continue;
@@ -104,28 +109,46 @@ export function ts2Extractor(): AssetExtractor {
             if (pak === undefined) opened.set(file, (pak = openP8ck(file)));
             paks.push({ file, pak });
         }
-        return storyPaks(paks);
+        return paks;
+    };
+    const paksOf = (inputs: readonly InputFile[]) => storyPaks(openPaks(inputs));
+    const pictures = (inputs: readonly InputFile[]): AssetList => {
+        const { sets, undrawn } = drawableSets(openPaks(inputs).map(p => p.pak));
+        return {
+            assets: sets.map(({ id, label }) => ({ id, label })),
+            notes: sets.length > 0 && undrawn > 0 ? [undrawnNote(undrawn)] : [],
+        };
     };
     return {
         listAssets(inputs): AssetList {
             const found = paksOf(inputs);
             if (findExe(inputs) === null) {
+                /* nothing, not the pictures either: a folder's list that isn't empty replaces the
+                 * whole earlier build, and this one would leave it no maps (PICTURES-03) */
                 return { assets: [], notes: found.size === 0 ? [NO_PAKS_NOTE, NO_EXE_NOTE] : [NO_EXE_NOTE] };
             }
+            const drawn = pictures(inputs);
             return {
                 /* each names its mission, so the core builds the one being played first (MAP-51 there) */
-                assets: STORY_MISSIONS.map(m => ({
-                    id: m.locationId,
-                    label: found.has(m.locationId) ? `${m.name} map` : `${m.name} objectives`,
-                    locations: [m.locationId],
-                })),
-                notes:
-                    found.size === 0
+                assets: [
+                    ...STORY_MISSIONS.map(m => ({
+                        id: m.locationId,
+                        label: found.has(m.locationId) ? `${m.name} map` : `${m.name} objectives`,
+                        locations: [m.locationId],
+                    })),
+                    ...drawn.assets,
+                ],
+                notes: [
+                    ...(found.size === 0
                         ? [NO_PAKS_NOTE]
-                        : STORY_MISSIONS.filter(m => !found.has(m.locationId)).map(missingNote),
+                        : STORY_MISSIONS.filter(m => !found.has(m.locationId)).map(missingNote)),
+                    ...drawn.notes,
+                ],
             };
         },
         buildAsset(id, inputs): AssetOutput[] {
+            const set = PICTURE_SETS.find(s => s.id === id);
+            if (set) return buildPictures(set, openPaks(inputs).map(p => p.pak));
             const mission = STORY_MISSIONS.find(m => m.locationId === id);
             if (mission === undefined) throw new Error(`no Story mission ${id}`);
             const pe = findExe(inputs);

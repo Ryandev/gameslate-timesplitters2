@@ -8,9 +8,9 @@ import { PIN_CATEGORIES } from './pin-categories.js';
  * objectives come from the registry; the pack adds the story gadgets the AI chips ask about.
  */
 export const GADGETS: CatalogueItem[] = [
-    { id: 'electrotool', label: 'ElectroTool', category: 'gadget' },
-    { id: 'digital_camera', label: 'Digital Camera', category: 'gadget' },
-    { id: 'temporal_uplink', label: 'Temporal Uplink', category: 'gadget' },
+    { id: 'electrotool', label: 'ElectroTool', category: 'gadget', icon: 'electrotool' },
+    { id: 'digital_camera', label: 'Digital Camera', category: 'gadget', icon: 'digital_camera' },
+    { id: 'temporal_uplink', label: 'Temporal Uplink', category: 'gadget', icon: 'temporal_uplink' },
 ];
 
 const pack: GamePack = {
