@@ -15,7 +15,9 @@ import { describe, expect, it } from 'vitest';
 import { findLocalEnv } from '../../tools/local-env.mjs';
 import { ts2Extractor } from './assets.js';
 import { openPe } from './exe.js';
-import { levelFiles, stripTriangles } from './map/geometry.js';
+import { paintLevel } from './drawn/level.js';
+import { levelGround } from './map/floorplan.js';
+import { extractStoryLevelGeometry, levelFiles, stripTriangles } from './map/geometry.js';
 import { isP8ck, openP8ck, readPadNodes, readPadRecords, readXbrSections } from './map/pak.js';
 import { groundLookup } from './map/surface.js';
 import type { Triangle3 } from './map/surface.js';
@@ -117,7 +119,11 @@ describe.skipIf(!PAKS_DIR || !EXE)(
         );
 
         /* PICTURES-01, PICTURES-02: each model is in the paks, and draws */
-        expect(outputs.filter(o => o.kind === 'image').map(o => o.id)).toEqual([...Object.keys(ITEM_MODELS), ...Object.keys(PERSON_MODELS)]);
+        expect(outputs.filter(o => o.kind === 'image' && o.purpose === 'icon').map(o => o.id)).toEqual([...Object.keys(ITEM_MODELS), ...Object.keys(PERSON_MODELS)]);
+
+        /* every floor's outline has its picture */
+        const ids = (kind: 'floorplan' | 'image') => outputs.filter(o => o.kind === kind && (o.kind !== 'image' || o.purpose === 'map')).map(o => o.id).sort();
+        expect(ids('image')).toEqual(ids('floorplan'));
 
         for (const o of outputs) {
             if (o.kind !== 'floorplan') continue;
@@ -173,6 +179,28 @@ describe.skipIf(!PAKS_DIR || !EXE)(
         const coveredLocs = new Set(hints.hints.flatMap(h => h.locationIds));
         for (const [lid] of mapped) {
             expect(coveredLocs.has(lid), `Mapped TS2 location ${lid} has 0 hints`).toBe(true);
+        }
+    }, WHOLE_BUILD_TIMEOUT_MS);
+
+    it('paints every floor of every map, on its outline\'s ground and nowhere else', () => {
+        const paks = readInputs(PAKS_DIR ?? '', EXE ?? '').filter(isP8ck).map(openP8ck);
+        for (const m of STORY_MISSIONS) {
+            const pak = paks.find(p => p.files.has(levelFiles(m.levelId).xbr));
+            if (!pak) throw new Error(`no pak holds ${m.name}`);
+            const { proj, floors } = levelGround(m.levelId, extractStoryLevelGeometry(pak, m.levelId));
+            for (const [n, { id, picture }] of paintLevel(pak, m.levelId).entries()) {
+                expect(picture.stats.painted / picture.stats.ground, id).toBeGreaterThan(0.99);
+                const heightsAt = groundLookup(floors[n]!.ground);
+                const world = (px: number, t: number) => ((px + 0.5) / 2 - t) / proj.scale;
+                let past = 0;
+                /* a sample; a pixel's middle on an edge may fall either way */
+                for (let i = 0; i < picture.width * picture.height; i += 97) {
+                    if (picture.pixels[i * 4 + 3] === 0) continue;
+                    const [x, z] = [world(i % picture.width, proj.tx), world(Math.floor(i / picture.width), proj.ty)];
+                    if (![[0, 0], [0.001, 0], [-0.001, 0], [0, 0.001], [0, -0.001]].some(([dx, dz]) => heightsAt(x + dx!, z + dz!).length > 0)) past++;
+                }
+                expect(past, id).toBe(0);
+            }
         }
     }, WHOLE_BUILD_TIMEOUT_MS);
 

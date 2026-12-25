@@ -114,6 +114,34 @@ const linePaths = (proj: Projection, lines: readonly Segment[]): string[] =>
 /* The layers an app that shades by height draws from the drawing's heights instead. */
 const asGround = (layers: readonly FloorplanLayer[]): FloorplanLayer[] => layers.map(l => ({ ...l, ground: true }));
 
+interface FloorGround {
+    /** all the ground the floor shows: its sections' whole, and of the others what lies under the next floor up */
+    ground: Triangle3[];
+    /** the ground it doesn't show */
+    above: Triangle3[];
+}
+
+function floorGround(rooms: Map<number, Room>, rIds: readonly number[], yHi: number): FloorGround {
+    const out: FloorGround = { ground: [], above: [] };
+    for (const [r, room] of rooms) {
+        const own = rIds.includes(r);
+        for (const t of room.ground) {
+            (own || t.some(p => p.y < yHi) ? out.ground : out.above).push(t);
+        }
+    }
+    return out;
+}
+
+/** The ground of each of a level's floors, by the floor's id, and the frame its drawing has: what the map's pictures are painted on. */
+export function levelGround(levelId: number, geom: LevelGeometry): { proj: Projection; floors: Array<{ id: string; ground: Triangle3[]; from: number }> } {
+    const floors = clusterRooms(getSplits(levelId), geom).map(({ split, rIds }) => ({
+        id: split.slug,
+        ground: floorGround(geom.rooms, rIds, split.yHi).ground,
+        from: split.yLo,
+    }));
+    return { proj: fitProjection(geom.bounds), floors };
+}
+
 /**
  * One floor. The app shades its ground, and the floors' below, by height relative to the player
  * (the core's MAP-65 to MAP-92); a floor above is only an outline, so it never hides them. An app
@@ -124,11 +152,7 @@ export function floorDrawing({ proj, rooms, rIds, yHi }: DrawingInput): Floorpla
     const ghosts = loopPaths(proj, rooms, ghostIds);
     const floor = loopPaths(proj, rooms, rIds);
 
-    /* the floor's sections whole; of the others, what lies under the next floor up */
-    const isShown = (r: number, t: Triangle3): boolean => rIds.includes(r) || t.some(p => p.y < yHi);
-    const tagged = [...rooms].flatMap(([r, room]) => room.ground.map(t => ({ t, shown: isShown(r, t) })));
-    const ground = tagged.flatMap(({ t, shown }) => (shown ? [t] : []));
-    const above = tagged.flatMap(({ t, shown }) => (shown ? [] : [t]));
+    const { ground, above } = floorGround(rooms, rIds, yHi);
     const heightsAt = groundLookup(ground);
     const walls = wallsOnGround([...rooms.values()].flatMap(room => room.uprights), heightsAt);
     return {

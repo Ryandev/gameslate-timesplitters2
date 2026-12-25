@@ -81,7 +81,9 @@ describe('ts2Extractor.listAssets', () => {
             ],
             'folder',
         );
-        expect(list.assets).toHaveLength(STORY_MISSIONS.length);
+        /* and a picture of the one map there is a pak for */
+        expect(list.assets).toHaveLength(STORY_MISSIONS.length + 1);
+        expect(list.assets.at(-1)).toEqual({ id: 'drawn.siberia', label: 'Oblask Dam, Siberia map picture', locations: ['siberia'] });
         expect(list.assets).toContainEqual({ id: 'siberia', label: 'Oblask Dam, Siberia map', locations: ['siberia'] });
         expect(list.assets).toContainEqual({ id: 'chicago', label: 'Downtown Chicago objectives', locations: ['chicago'] });
         expect(list.notes).toHaveLength(STORY_MISSIONS.length - 1);
@@ -133,7 +135,11 @@ describe('ts2Extractor.listAssets', () => {
         for (const { levelId, locationId } of STORY_MISSIONS) {
             /* the id the live state gives the level */
             expect(TS2_LEVEL_IDS[levelId]).toBe(locationId);
-            expect(parts.filter(p => p.locations?.includes(locationId)).map(p => p.id)).toEqual([locationId]);
+            expect(parts.filter(p => p.locations?.includes(locationId)).map(p => p.id)).toEqual([
+                locationId,
+                /* only Siberia's pak is here */
+                ...(locationId === 'siberia' ? ['drawn.siberia'] : []),
+            ]);
             expect(currentLocationFirst(parts, locationId)[0]?.id).toBe(locationId);
         }
     });

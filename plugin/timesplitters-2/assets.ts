@@ -1,5 +1,6 @@
 import type { AssetList, AssetOutput, InputFile, ObjectiveMeta } from '@gameslate/sdk';
 import type { AssetExtractor } from '@gameslate/sdk/plugin';
+import { buildDrawn } from './drawn/level.js';
 import { openPe } from './exe.js';
 import type { PeImage } from './exe.js';
 import { levelMap } from './map/floorplan.js';
@@ -25,6 +26,8 @@ import type { StoryMission } from './stages.js';
 
 const PAK_EXTENSION = /\.pak$/i;
 const EXE_EXTENSION = /\.exe$/i;
+/* a mission's pictures, after every outline: the app's Render */
+const DRAWN = 'drawn.';
 
 export const NO_EXE_NOTE =
     `No TimeSplitters2.exe of the TS2 Redux build (${PINS_BUILD_ID.slice(0, 8)}…) among the ` +
@@ -136,6 +139,11 @@ export function ts2Extractor(): AssetExtractor {
                         label: found.has(m.locationId) ? `${m.name} map` : `${m.name} objectives`,
                         locations: [m.locationId],
                     })),
+                    ...STORY_MISSIONS.filter(m => found.has(m.locationId)).map(m => ({
+                        id: `${DRAWN}${m.locationId}`,
+                        label: `${m.name} map picture`,
+                        locations: [m.locationId],
+                    })),
                     ...drawn.assets,
                 ],
                 notes: [
@@ -149,6 +157,12 @@ export function ts2Extractor(): AssetExtractor {
         buildAsset(id, inputs): AssetOutput[] {
             const set = PICTURE_SETS.find(s => s.id === id);
             if (set) return buildPictures(set, openPaks(inputs).map(p => p.pak));
+            const painted = STORY_MISSIONS.find(m => `${DRAWN}${m.locationId}` === id);
+            if (painted) {
+                const pak = paksOf(inputs).get(painted.locationId)?.pak;
+                if (pak === undefined) throw new Error(missingNote(painted));
+                return buildDrawn(pak, painted.levelId);
+            }
             const mission = STORY_MISSIONS.find(m => m.locationId === id);
             if (mission === undefined) throw new Error(`no Story mission ${id}`);
             const pe = findExe(inputs);
