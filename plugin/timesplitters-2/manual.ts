@@ -38,6 +38,7 @@ export const TS2_MANUAL: ReferenceSection[] = [
     {
         id: 'how_to_play',
         title: 'How to Play',
+        pad: 'ps',
         intro: 'The PlayStation 2 pad’s Classic layout; the port inside Homefront may set its buttons differently.',
         entries: TS2_HOW_TO_PLAY.map(e => entryOf('how', e)),
     },

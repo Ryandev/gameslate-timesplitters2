@@ -112,6 +112,7 @@ describe('the TimeSplitters 2 manual (Ref)', () => {
         const acts: ReadonlyArray<[string, RegExp]> = [
             ['Left stick', /^Walk forward and back, and step to either side/],
             ['Right stick', /^Turn, and look up or down/],
+            ['Right stick, in Aim mode', /^Move the crosshair/],
             ['R2', /^Fire\.$/],
             ['R1', /^Second fire mode/],
             ['L2', /^Aim mode/],

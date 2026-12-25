@@ -33,3 +33,4 @@ to TimeSplitters 2 is here.
 | `map.md` | What the Story maps pin |
 | `manual.md` | Ref read like the game's manual |
 | `pictures.md` | The Inventory's and Ref's pictures |
+| `pads.md` | How to Play: which of the pad's buttons each row is for |

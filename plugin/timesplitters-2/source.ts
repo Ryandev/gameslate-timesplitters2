@@ -1,6 +1,6 @@
 import type { GamePlugin, GameMemory, PluginSession } from '@gameslate/sdk/plugin';
 import { seqlockSample } from '@gameslate/sdk/plugin';
-import type { EnemyActor } from '@gameslate/sdk';
+import type { EnemyActor, NpcActor, PlacedActor } from '@gameslate/sdk';
 import type { RawObjectiveProgress, TimeSplitters2RawSnapshot } from './decode.js';
 import { decodeTimeSplitters2Snapshot, MODE_STORY } from './decode.js';
 import { enemyFight, type Place } from './enemy-health.js';
@@ -287,7 +287,7 @@ function readCharacterSlot(
     pool: bigint,
     i: number,
     localEntity: bigint,
-): { actor: EnemyActor; charId: number; health: number; maxHealth: number } | null {
+): { actor: PlacedActor; charId: number; health: number; maxHealth: number } | null {
     const slot = pool + BigInt(i * O.chr.stride);
     const entPtr = mem.ptr(slot + BigInt(O.chr.entityPtr));
     if (!entPtr || entPtr === localEntity) return null;
@@ -325,7 +325,7 @@ function readCharacters(
     localEntity: bigint,
 ): Pick<Snapshot, 'enemies' | 'npcs'> {
     const enemies: EnemyActor[] = [];
-    const npcs: EnemyActor[] = [];
+    const npcs: NpcActor[] = [];
     const pool = mem.ptr(mem.rva(O.rva.chrPoolPtr));
     for (let i = 0; pool && i < O.chr.slotCount && enemies.length < MAX_ENEMIES; i++) {
         const found = readCharacterSlot(mem, pool, i, localEntity);

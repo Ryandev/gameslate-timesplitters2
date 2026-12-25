@@ -1,3 +1,5 @@
+import type { ReferenceRow } from '@gameslate/sdk';
+
 /*
  * The Ref manual's text (manual.ts lays it out), in our own words from a fact list built from the
  * sources the commit names; `gameslate-plugin overlap` finds no run of 6 or more words shared with
@@ -12,7 +14,7 @@ export interface Ts2ManualEntry {
     readonly id: string;
     readonly title: string;
     readonly summary?: string;
-    readonly rows?: ReadonlyArray<{ readonly label: string; readonly detail: string }>;
+    readonly rows?: readonly ReferenceRow[];
     readonly notes?: readonly string[];
 }
 
@@ -61,16 +63,17 @@ export const TS2_HOW_TO_PLAY: readonly Ts2ManualEntry[] = [
         id: 'controls',
         title: 'The pad (Classic layout)',
         rows: [
-            { label: 'Left stick', detail: 'Walk forward and back, and step to either side.' },
-            { label: 'Right stick', detail: 'Turn, and look up or down; in Aim mode it moves the crosshair.' },
-            { label: 'R2', detail: 'Fire.' },
-            { label: 'R1', detail: 'Second fire mode; on a gun with only one, the same as R2.' },
-            { label: 'L2', detail: 'Aim mode, while held.' },
-            { label: 'L1', detail: 'Crouch or stand (a toggle).' },
-            { label: 'Triangle', detail: 'Reload now, before the magazine runs dry.' },
-            { label: 'Cross', detail: 'Use what you stand at.' },
-            { label: 'D-pad left and right', detail: 'The previous or next weapon carried.' },
-            { label: 'D-pad up and down', detail: 'Zoom in or out, in Aim mode, with a weapon that has a scope.' },
+            { label: 'Left stick', detail: 'Walk forward and back, and step to either side.', buttons: ['L3'], short: 'Walk and sidestep' },
+            { label: 'Right stick', detail: 'Turn, and look up or down.', buttons: ['R3'], short: 'Turn and look' },
+            { label: 'Right stick, in Aim mode', detail: 'Move the crosshair.', buttons: ['R3'], when: ['aiming'], short: 'Move the crosshair' },
+            { label: 'R2', detail: 'Fire.', buttons: ['R2'], short: 'Fire' },
+            { label: 'R1', detail: 'Second fire mode; on a gun with only one, the same as R2.', buttons: ['R1'], short: 'Second fire mode' },
+            { label: 'L2', detail: 'Aim mode, while held.', buttons: ['L2'], when: ['held'], short: 'Aim mode' },
+            { label: 'L1', detail: 'Crouch or stand (a toggle).', buttons: ['L1'], short: 'Crouch or stand' },
+            { label: 'Triangle', detail: 'Reload now, before the magazine runs dry.', buttons: ['Triangle'], short: 'Reload' },
+            { label: 'Cross', detail: 'Use what you stand at.', buttons: ['Cross'], when: ['at the right spot'], short: 'Use what you stand at' },
+            { label: 'D-pad left and right', detail: 'The previous or next weapon carried.', buttons: ['dpad'], short: 'Change weapon' },
+            { label: 'D-pad up and down', detail: 'Zoom in or out, in Aim mode, with a weapon that has a scope.', buttons: ['dpad'], when: ['aiming'], short: 'Zoom' },
         ],
         notes: [
             'Inverse look, auto aim, the view levelling itself, and holding or toggling Aim mode and crouch are all settings in the options.',
