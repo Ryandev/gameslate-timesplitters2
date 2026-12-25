@@ -3,6 +3,7 @@ import { seqlockSample } from '@gameslate/sdk/plugin';
 import type { EnemyActor } from '@gameslate/sdk';
 import type { RawObjectiveProgress, TimeSplitters2RawSnapshot } from './decode.js';
 import { decodeTimeSplitters2Snapshot, MODE_STORY } from './decode.js';
+import { enemyFight, type Place } from './enemy-health.js';
 import { isStoryFriendlyCharacter, MENU_LEVEL_IDS, TS2_CHAR_NAMES } from './ids.js';
 import type { Ts2ProgressSpec } from './offsets.js';
 import { TS2_OBJECTIVE_PROGRESS_SPECS, TS2_OFFSETS as O, TS2_SUPPORTED_BUILDS } from './offsets.js';
@@ -280,13 +281,13 @@ function readObjectiveProgress(
     return out;
 }
 
-/** A live, sanely placed character in pool slot `i`, with its character id. */
+/** A live, sanely placed character in pool slot `i`, with its character id and health. */
 function readCharacterSlot(
     mem: Ts2Memory,
     pool: bigint,
     i: number,
     localEntity: bigint,
-): { actor: EnemyActor; charId: number } | null {
+): { actor: EnemyActor; charId: number; health: number; maxHealth: number } | null {
     const slot = pool + BigInt(i * O.chr.stride);
     const entPtr = mem.ptr(slot + BigInt(O.chr.entityPtr));
     if (!entPtr || entPtr === localEntity) return null;
@@ -298,10 +299,14 @@ function readCharacterSlot(
     const y = ent.readFloatLE(O.entity.posY);
     const z = ent.readFloatLE(O.entity.posZ);
     if (![x, y, z].every(v => Number.isFinite(v) && Math.abs(v) < MAX_ABS_COORD)) return null;
-    const charId = mem.reader.read(slot + BigInt(O.chr.charId), 2)?.readInt16LE(0) ?? -1;
+    /* who they are says whether they're a friend: unread, they're left off, as an unread entity is */
+    const charId = mem.reader.read(slot + BigInt(O.chr.charId), 2)?.readInt16LE(0);
+    if (charId === undefined) return null;
     const room = validRoom(ent.readInt32LE(O.entity.roomId));
     return {
         charId,
+        health: hp,
+        maxHealth: ent.readFloatLE(O.entity.maxHealth),
         actor: {
             id: `ts2_chr_${i}`,
             label: TS2_CHAR_NAMES[charId] ?? 'Enemy',
@@ -316,7 +321,7 @@ function readCharacterSlot(
 /* Live characters from TS2's character pool: enemies, plus Story Mode's hostages and civilians. */
 function readCharacters(
     mem: Ts2Memory,
-    gameMode: number,
+    place: Place,
     localEntity: bigint,
 ): Pick<Snapshot, 'enemies' | 'npcs'> {
     const enemies: EnemyActor[] = [];
@@ -325,10 +330,10 @@ function readCharacters(
     for (let i = 0; pool && i < O.chr.slotCount && enemies.length < MAX_ENEMIES; i++) {
         const found = readCharacterSlot(mem, pool, i, localEntity);
         if (!found) continue;
-        if (gameMode === MODE_STORY && isStoryFriendlyCharacter(found.charId)) {
+        if (place.gameMode === MODE_STORY && isStoryFriendlyCharacter(found.charId)) {
             if (npcs.length < MAX_NPCS) npcs.push(found.actor);
         } else {
-            enemies.push(found.actor);
+            enemies.push({ ...found.actor, ...enemyFight(found.charId, found, place) });
         }
     }
     return { enemies, npcs };
@@ -352,7 +357,7 @@ function readSnapshot(mem: Ts2Memory): Snapshot | null {
         ...player,
         objectiveStatuses: readObjectiveStatuses(mem),
         objectiveProgress: readObjectiveProgress(mem, levelId, gameMode),
-        ...(inLevel ? readCharacters(mem, gameMode, entityPtr) : { enemies: [], npcs: [] }),
+        ...(inLevel ? readCharacters(mem, { levelId, gameMode }, entityPtr) : { enemies: [], npcs: [] }),
     };
 }
 

@@ -81,6 +81,9 @@ const PLAYER = 0x20000000n;
 const PLAYER_ENTITY = 0x20001000n;
 const PLAYER_CHR = 0x20002000n;
 const OBJECTIVES = 0x20020000n;
+const TONY_ENTITY = 0x20010000n;
+const POOL = 0x21000000n;
+const TONY_SLOT = POOL + BigInt(O.chr.stride);
 
 /* Chicago on Normal: the player with a Tommy Gun, a barrel drained of four, Big Tony nearby. */
 function chicagoProcess() {
@@ -92,9 +95,9 @@ function chicagoFake() {
     const player = PLAYER;
     const entity = PLAYER_ENTITY;
     const chr = PLAYER_CHR;
-    const tonyEntity = 0x20010000n;
+    const tonyEntity = TONY_ENTITY;
     const objectives = OBJECTIVES;
-    const pool = 0x21000000n;
+    const pool = POOL;
     p.i32(rva(O.rva.currentLevelId), 20);
     p.i32(rva(O.rva.gameMode), 4);
     p.i32(rva(O.rva.storyDifficulty), 1);
@@ -128,7 +131,8 @@ function chicagoFake() {
     p.i16(at(tonySlot, O.chr.charId), 13);
     p.ptr(at(tonySlot, O.chr.entityPtr), tonyEntity);
     p.i32(at(tonyEntity, O.entity.type), 8);
-    p.f32(at(tonyEntity, O.entity.health), 100);
+    p.f32(at(tonyEntity, O.entity.health), 6);
+    p.f32(at(tonyEntity, O.entity.maxHealth), 24);
     p.f32(at(tonyEntity, O.entity.posX), 48.9);
     p.f32(at(tonyEntity, O.entity.posY), 18.8);
     p.f32(at(tonyEntity, O.entity.posZ), -86.4);
@@ -166,7 +170,9 @@ it('builds, passes the core checks, and decodes in the sandbox exactly as native
         inventory: ['tommy_gun'],
         counters: { healthPct: 80, shieldPct: 25 },
         objectiveProgress: { obj_0: { current: 3, target: 4 } },
-        enemies: [{ id: 'ts2_chr_1', label: 'Big Tony', x: 48.9, y: 18.8, z: -86.4, roomId: 30 }],
+        enemies: [
+            { id: 'ts2_chr_1', label: 'Big Tony', x: 48.9, y: 18.8, z: -86.4, roomId: 30, health: { left: 25, full: 100 }, boss: true },
+        ],
         npcs: [],
     });
     /* everything but the poll's own clock */
@@ -181,6 +187,42 @@ it('builds, passes the core checks, and decodes in the sandbox exactly as native
     /* design rule 12: a count toward a whole opens the checklist of what's left */
     for (const pack of plugin.live.packs) expect(progressCountProblems(pack.catalogue)).toEqual([]);
 }, BUILD_AND_SANDBOX_TIMEOUT_MS);
+
+const peopleOf = (p: ReturnType<typeof chicagoFake>) => {
+    const state = timeSplitters2Plugin.createSession(p.memory)?.poll();
+    expect(state?.locationId).toBe('chicago');
+    return { enemies: state?.enemies, npcs: state?.npcs };
+};
+
+it('PEOPLE-03, PEOPLE-04: a boss has a bar whole, is the boss once hurt, and is gone once dead', () => {
+    const p = chicagoFake();
+    p.f32(at(TONY_ENTITY, O.entity.health), 24);
+    const whole = peopleOf(p).enemies;
+    expect(whole).toMatchObject([{ label: 'Big Tony', health: { left: 100, full: 100 } }]);
+    expect(whole?.[0]).not.toHaveProperty('boss');
+    p.f32(at(TONY_ENTITY, O.entity.health), 12);
+    expect(peopleOf(p).enemies).toMatchObject([{ health: { left: 50, full: 100 }, boss: true }]);
+    p.f32(at(TONY_ENTITY, O.entity.health), 0);
+    expect(peopleOf(p).enemies).toEqual([]);
+});
+
+it('PEOPLE-02, PEOPLE-03: a friend is no enemy and has no health', () => {
+    const p = chicagoFake();
+    p.i16(at(TONY_SLOT, O.chr.charId), 70);
+    const { enemies, npcs } = peopleOf(p);
+    expect(enemies).toEqual([]);
+    expect(npcs).toEqual([{ id: 'ts2_chr_1', label: 'Civilian', x: 48.9, y: 18.8, z: -86.4, roomId: 30 }]);
+});
+
+it.each([
+    ['their body', TONY_ENTITY],
+    ['who they are', at(TONY_SLOT, O.chr.charId)],
+])('PEOPLE-03: someone is left off the Map while %s is unread', (_, address) => {
+    const p = chicagoFake();
+    expect(peopleOf(p).enemies).toHaveLength(1);
+    p.failRead(address);
+    expect(peopleOf(p)).toEqual({ enemies: [], npcs: [] });
+});
 
 /* PLAYER-04 (decided 2026-12-17): a hacked game's values are read as the game holds them */
 /* Chicago's whisky barrels (obj_0), read where the offsets table says */

@@ -28,6 +28,7 @@ to TimeSplitters 2 is here.
 | File | Covers |
 |---|---|
 | `player.md` | What the player holds, and their health and shield |
+| `people.md` | Who is on the Map: their names, friends and enemies, health and bosses |
 | `missions.md` | The Story objectives' labels in Missions |
 | `map.md` | What the Story maps pin |
 | `manual.md` | Ref read like the game's manual |

@@ -154,7 +154,8 @@ describe('the TimeSplitters 2 manual (Ref)', () => {
         expect(elsewhere.some(t => t.startsWith('Where to use'))).toBe(true);
         expect(pins.length).toBeGreaterThan(0);
         expect(elsewhere.filter(t => /\bHart\b/.test(t))).toEqual([]);
-        /* the one exception: a live dot's label is the game's own roster name, drawn only in the level */
-        expect(Object.values(TS2_CHAR_NAMES).filter(n => /\bHart\b/.test(n))).toEqual(['Corp Hart']);
+        /* the one exception: a live dot's label is the game's own roster name, drawn only in the level
+         * (two characters carry it) */
+        expect([...new Set(Object.values(TS2_CHAR_NAMES).filter(n => /\bHart\b/.test(n)))]).toEqual(['Corp Hart']);
     });
 });
