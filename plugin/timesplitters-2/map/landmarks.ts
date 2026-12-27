@@ -133,7 +133,7 @@ export function pinLandmarksForFloor(
     for (const pin of pins) {
         const [wx, wy, wz] = pin.world;
         if (!inBounds(proj, wx, wz, PIN_MARGIN_PX)) continue;
-        if (floorForY(bands, wy).slug !== slug) continue;
+        if ((pin.floor ?? floorForY(bands, wy).slug) !== slug) continue;
         out.push({
             id: pin.id,
             label: pin.label,

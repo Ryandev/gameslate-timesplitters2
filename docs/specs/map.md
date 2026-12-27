@@ -20,5 +20,17 @@ What the Story maps pin, built on the player's PC from their own exe and level p
   ground they face: no kerbs, steps or lintels.
 - **MAP-07** A build of the maps starts with the Story mission being played, then the others.
   _(the maintainer, 2026-12-24; the core's MAP-51)_
+- **MAP-08** Every Story floor has a picture painted from the level's own ground, textures and light on
+  the player's PC, in its outline's frame: the Map opens on it (Render), with Outline and Hybrid
+  beside it (the core's MAP-211, MAP-212). It is painted where the outline has ground and nowhere
+  else, and no line is painted into it. _(the lead's brief, 2026-12-27)_
+- **MAP-09** In the picture roofs are cut away, a detail lies over its floor, and ground under the
+  floor's own height gets darker with depth. _(the lead's brief, 2026-12-27)_
+- **MAP-10** All the ground of a level is on its map: every part of a section that has several (Space
+  Station's outer ring), and a see-through floor the level's people walk on (NeoTokyo's wet streets),
+  but no window. _(the lead's brief, 2026-12-27: the player stands on painted ground on every level)_
+- **MAP-11** A pin stands on ground its floor shows: what it hangs over is never scenery (Planet X's
+  Large UFO), and one in a pit is on the floor of the arena round it (the Machinist). One of Robot
+  Factory's Energy Nodes hangs over a gap with no ground. _(the lead's brief, 2026-12-27)_
 - A device that can't shade draws the flat map of before: the floor's sections over the level's
   others, dimmed.

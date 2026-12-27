@@ -133,11 +133,12 @@ function floorGround(rooms: Map<number, Room>, rIds: readonly number[], yHi: num
 }
 
 /** The ground of each of a level's floors, by the floor's id, and the frame its drawing has: what the map's pictures are painted on. */
-export function levelGround(levelId: number, geom: LevelGeometry): { proj: Projection; floors: Array<{ id: string; ground: Triangle3[]; from: number }> } {
+export function levelGround(levelId: number, geom: LevelGeometry): { proj: Projection; floors: Array<{ id: string; ground: Triangle3[]; from: number; to: number }> } {
     const floors = clusterRooms(getSplits(levelId), geom).map(({ split, rIds }) => ({
         id: split.slug,
         ground: floorGround(geom.rooms, rIds, split.yHi).ground,
         from: split.yLo,
+        to: split.yHi,
     }));
     return { proj: fitProjection(geom.bounds), floors };
 }

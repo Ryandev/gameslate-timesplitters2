@@ -16,12 +16,13 @@ import { findLocalEnv } from '../../tools/local-env.mjs';
 import { ts2Extractor } from './assets.js';
 import { openPe } from './exe.js';
 import { paintLevel } from './drawn/level.js';
-import { levelGround } from './map/floorplan.js';
+import { levelGround, levelMap } from './map/floorplan.js';
 import { extractStoryLevelGeometry, levelFiles, stripTriangles } from './map/geometry.js';
 import { isP8ck, openP8ck, readPadNodes, readPadRecords, readXbrSections } from './map/pak.js';
 import { groundLookup } from './map/surface.js';
 import type { Triangle3 } from './map/surface.js';
 import { readStoryPickups } from './map/pickups.js';
+import { readStoryPins } from './map/pins.js';
 import { bytesInput } from './fixtures/files.js';
 import { ITEM_MODELS, PERSON_MODELS } from './pictures/subjects.js';
 import { STORY_MISSIONS } from './stages.js';
@@ -121,7 +122,7 @@ describe.skipIf(!PAKS_DIR || !EXE)(
         /* PICTURES-01, PICTURES-02: each model is in the paks, and draws */
         expect(outputs.filter(o => o.kind === 'image' && o.purpose === 'icon').map(o => o.id)).toEqual([...Object.keys(ITEM_MODELS), ...Object.keys(PERSON_MODELS)]);
 
-        /* every floor's outline has its picture */
+        /* MAP-08: every floor's outline has its picture */
         const ids = (kind: 'floorplan' | 'image') => outputs.filter(o => o.kind === kind && (o.kind !== 'image' || o.purpose === 'map')).map(o => o.id).sort();
         expect(ids('image')).toEqual(ids('floorplan'));
 
@@ -182,13 +183,34 @@ describe.skipIf(!PAKS_DIR || !EXE)(
         }
     }, WHOLE_BUILD_TIMEOUT_MS);
 
-    it('paints every floor of every map, on its outline\'s ground and nowhere else', () => {
-        const paks = readInputs(PAKS_DIR ?? '', EXE ?? '').filter(isP8ck).map(openP8ck);
+    it('MAP-08, MAP-10, MAP-11: paints every floor of every map, on its outline\'s ground and nowhere else, under its pins and where it is walked', () => {
+        const inputs = readInputs(PAKS_DIR ?? '', EXE ?? '');
+        const pe = inputs.map(openPe).find(p => p !== null);
+        if (!pe) throw new Error('no exe among the inputs');
+        const paks = inputs.filter(isP8ck).map(openP8ck);
+        const bare: string[] = [];
         for (const m of STORY_MISSIONS) {
             const pak = paks.find(p => p.files.has(levelFiles(m.levelId).xbr));
             if (!pak) throw new Error(`no pak holds ${m.name}`);
-            const { proj, floors } = levelGround(m.levelId, extractStoryLevelGeometry(pak, m.levelId));
-            for (const [n, { id, picture }] of paintLevel(pak, m.levelId).entries()) {
+            const pins = readStoryPins(pe, m.levelId);
+            const geom = extractStoryLevelGeometry(pak, m.levelId, pins);
+            const { proj, floors } = levelGround(m.levelId, geom);
+            const pad = pak.read(levelFiles(m.levelId).pad);
+            const { layers } = levelMap(m.levelId, geom, pins, readStoryPickups(pe, m.levelId, readPadRecords(pad))).map;
+            const nodes = readPadNodes(pad);
+            for (const [n, { id, picture }] of paintLevel(pak, m.levelId, pins).entries()) {
+                /* MAP-11: painted ground under each pin, or within 2 m of it, and under the places the level's people walk */
+                const painted = ([x, , z]: readonly [number, number, number]) =>
+                    [0, 1, 2].some(r => Array.from({ length: 16 }, (_, i) => (i * Math.PI) / 8).some(turn => {
+                        const [px, py] = [(x + r * Math.cos(turn)) * proj.scale + proj.tx, (z + r * Math.sin(turn)) * proj.scale + proj.ty].map(v => Math.floor(v * 2));
+                        return (picture.pixels[(py! * picture.width + px!) * 4 + 3] ?? 0) > 0;
+                    }));
+                const { landmarks } = layers.find(l => l.id === id)!;
+                bare.push(...landmarks.filter(lm => lm.kind !== 'calibration' && !painted(lm.world)).map(lm => `${id} ${lm.id}`));
+                const { from, to } = floors[n]!;
+                const own = nodes.filter(p => p.y >= from && p.y < to);
+                expect(own.filter(p => painted([p.x, p.y, p.z])).length / own.length, `${id} walked`).toBeGreaterThan(0.95);
+
                 expect(picture.stats.painted / picture.stats.ground, id).toBeGreaterThan(0.99);
                 const heightsAt = groundLookup(floors[n]!.ground);
                 const world = (px: number, t: number) => ((px + 0.5) / 2 - t) / proj.scale;
@@ -202,6 +224,8 @@ describe.skipIf(!PAKS_DIR || !EXE)(
                 expect(past, id).toBe(0);
             }
         }
+        /* it hangs over a gap the level has no ground in */
+        expect(bare).toEqual(['robot_factory-core node_4']);
     }, WHOLE_BUILD_TIMEOUT_MS);
 
     it('MAP-05: the strips are wound so that the ground under the pathing nodes faces up', () => {

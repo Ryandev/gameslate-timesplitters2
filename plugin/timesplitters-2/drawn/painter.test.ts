@@ -38,7 +38,7 @@ const paint = (list: Triangle3[], from: number, faces: Surface[]) => {
     return { stats, at: (x: number, y: number) => [...pixels.subarray((y * 40 + x) * 4, (y * 40 + x) * 4 + 4)] };
 };
 
-it('paints a face where the outline has its ground, and nothing past it', () => {
+it('MAP-08: paints a face where the outline has its ground, and nothing past it', () => {
     const { at, stats } = paint(ground([...square(0, 10, 0), ...square(20, 30, 0)]), 0, [face(square(0, 30, 0), 0)]);
     const [r, g, b, a] = at(10, 10);
     expect(r).toBeGreaterThan(100);
@@ -48,7 +48,7 @@ it('paints a face where the outline has its ground, and nothing past it', () => 
     expect(stats.painted).toBe(stats.ground);
 });
 
-it('cuts a roof away and lays a detail over its floor', () => {
+it('MAP-09: cuts a roof away and lays a detail over its floor', () => {
     const roofed = paint(ground(square(0, 10, 0)), 0, [face(square(0, 10, 0), 0), face(square(0, 10, 4), 1)]);
     expect(roofed.at(10, 10)[2]).toBe(0);
     const rug = paint(ground(square(0, 10, 0)), 0, [face(square(0, 10, 0), 0), face(square(0, 10, 0), 1, 1)]);
@@ -56,7 +56,7 @@ it('cuts a roof away and lays a detail over its floor', () => {
     expect(rug.at(10, 10)[2]).toBeGreaterThan(100);
 });
 
-it('draws ground under the floor darker, and ground no face lies on plain', () => {
+it('MAP-09: draws ground under the floor darker, and ground no face lies on plain', () => {
     const { at } = paint(ground([...square(0, 10, 0), ...square(10, 20, -20), ...square(20, 30, 0)]), 0, [
         face([...square(0, 10, 0), ...square(10, 20, -20)], 0),
     ]);

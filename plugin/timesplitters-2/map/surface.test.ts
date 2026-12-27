@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Vec3 } from './pak.js';
-import { groundLookup, groundOutline, sceneryGround, wallsOnGround } from './surface.js';
+import { groundLookup, groundOutline, sceneryGround, walkedPatches, wallsOnGround } from './surface.js';
 import type { Segment, Triangle3 } from './surface.js';
 
 const p = (x: number, y: number, z: number): Vec3 => ({ x, y, z });
@@ -38,22 +38,39 @@ describe('sceneryGround', () => {
     const cliff = level(100, 110, 5);
     it('MAP-05: is a large patch with no pathing node on it, however near one hangs under or over it', () => {
         const room = level(0, 10, 0);
-        expect(sceneryGround([...room, ...cliff], [p(1, 0.5, 1)])).toEqual(new Set(cliff));
-        expect(sceneryGround(cliff, [p(101, 0, 1)])).toEqual(new Set(cliff));
-        expect(sceneryGround(cliff, [p(101, 6, 1)])).toEqual(new Set());
+        expect(sceneryGround([...room, ...cliff], [p(1, 0.5, 1)], [])).toEqual(new Set(cliff));
+        expect(sceneryGround(cliff, [p(101, 0, 1)], [])).toEqual(new Set(cliff));
+        expect(sceneryGround(cliff, [p(101, 6, 1)], [])).toEqual(new Set());
     });
 
     it('MAP-05: is not a floor piece beside a node at its height that shares no corner with the ground there', () => {
         const piece = level(10, 20, 0).map(([a, b, c]): Triangle3 => [p(a.x, a.y, a.z + 1), p(b.x, b.y, b.z + 1), p(c.x, c.y, c.z + 1)]);
         const raised = piece.map(([a, b, c]): Triangle3 => [p(a.x, 2, a.z), p(b.x, 2, b.z), p(c.x, 2, c.z)]);
-        expect(sceneryGround([...level(0, 10, 0), ...piece], [p(7, 0, 2)])).toEqual(new Set());
-        expect(sceneryGround([...level(0, 10, 0), ...raised], [p(7, 0, 2)])).toEqual(new Set(raised));
-        expect(sceneryGround([...level(0, 10, 0), ...piece], [p(3, 0, 2)])).toEqual(new Set(piece));
+        expect(sceneryGround([...level(0, 10, 0), ...piece], [p(7, 0, 2)], [])).toEqual(new Set());
+        expect(sceneryGround([...level(0, 10, 0), ...raised], [p(7, 0, 2)], [])).toEqual(new Set(raised));
+        expect(sceneryGround([...level(0, 10, 0), ...piece], [p(3, 0, 2)], [])).toEqual(new Set(piece));
     });
 
     it('MAP-05: is not a small patch, nor ground that joins a patch with a node on it', () => {
-        expect(sceneryGround(level(0, 2, 1), [])).toEqual(new Set());
-        expect(sceneryGround([...cliff, ...level(110, 120, 5)], [p(101, 5, 1)])).toEqual(new Set());
+        expect(sceneryGround(level(0, 2, 1), [], [])).toEqual(new Set());
+        expect(sceneryGround([...cliff, ...level(110, 120, 5)], [p(101, 5, 1)], [])).toEqual(new Set());
+    });
+});
+
+describe('sceneryGround under a pin', () => {
+    it('MAP-11: is not the first ground a pin hangs over, but what lies under that is, or far below', () => {
+        const [pad, below] = [level(0, 10, 0), level(0, 10, -3)];
+        expect(sceneryGround([...pad, ...below], [], [p(1, 9, 1)])).toEqual(new Set(below));
+        expect(sceneryGround(pad, [], [p(1, 13, 1)])).toEqual(new Set(pad));
+        expect(sceneryGround(pad, [], [p(1, -1, 1)])).toEqual(new Set(pad));
+    });
+});
+
+describe('walkedPatches', () => {
+    it('MAP-10: is the patch a node stands on, whole, and not the one beside it', () => {
+        const [street, pane] = [[...level(0, 10, 0), ...level(10, 20, 0)], level(21, 30, 0)];
+        expect(walkedPatches([...street, ...pane], [p(1, 0.5, 1)])).toEqual(new Set(street));
+        expect(walkedPatches(pane, [p(22, 5, 1)])).toEqual(new Set());
     });
 });
 

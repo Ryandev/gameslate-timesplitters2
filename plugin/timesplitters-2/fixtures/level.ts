@@ -10,16 +10,21 @@ export interface Square {
     y: number;
     /** a ceiling: its strip is wound the other way */
     faces?: 'down';
+    /** in the section's see-through mesh */
+    clear?: true;
 }
 
 const XBR_HEADER_BYTES = 32;
-const MESH_INFO_BYTES = 144;
+const PART_RECORD_BYTES = 156;
+/* the mesh info's place in a part's record */
+const MESH_INFO_AT = 12;
 const SECTION_INDEX_STRIDE = 176;
 const VERTEX_BYTES = 16;
 const VERTEX_WINDING_OFFSET = 12;
 const VERTEX_NO_TRIANGLE = 0x80;
-/* the main mesh's vertex start and end, as mesh-info words */
+/* each mesh's vertex start and end, as mesh-info words */
 const MAIN_MESH_START_WORD = 7;
+const CLEAR_MESH_START_WORD = 17;
 
 /** A strip by its corners, in metres; `flipped` winds its first triangle the other way. */
 export interface Strip {
@@ -28,7 +33,9 @@ export interface Strip {
 }
 
 type Shape = Square | Strip;
-export type Section = Shape | readonly Shape[] | null;
+type Part = Shape | readonly Shape[];
+/** a section of one part, or of several */
+export type Section = Part | { parts: readonly Part[] } | null;
 
 function stripOf(shape: Shape): Uint8Array {
     if ('corners' in shape) return stripBytes(shape);
@@ -63,22 +70,31 @@ export function makeXbr(sections: ReadonlyArray<Section>): Uint8Array {
     const parts: Uint8Array[] = [new Uint8Array(XBR_HEADER_BYTES)];
     let at = XBR_HEADER_BYTES;
     const dataOffsets: number[] = [];
+    const add = (bytes: Uint8Array): number => {
+        parts.push(bytes);
+        at += bytes.length;
+        return at - bytes.length;
+    };
     for (const section of sections) {
-        const info = new Uint8Array(MESH_INFO_BYTES);
-        const doff = at + MESH_INFO_BYTES;
-        dataOffsets.push(doff);
-        if (section === null) {
-            parts.push(info);
-            at = doff;
-            continue;
-        }
-        const strip = concat([section].flat().map(stripOf));
-        const iv = new DataView(info.buffer);
-        iv.setUint32(MAIN_MESH_START_WORD * 4, doff, true);
-        iv.setUint32((MAIN_MESH_START_WORD + 1) * 4, doff + strip.length, true);
-        /* the reader wants as many bytes again after the vertices (the game's normals) */
-        parts.push(info, strip, new Uint8Array(strip.length));
-        at = doff + 2 * strip.length;
+        const records = (section === null ? [[]] : 'parts' in section ? section.parts : [section]).map(part => {
+            const record = new Uint8Array(PART_RECORD_BYTES);
+            const rv = new DataView(record.buffer);
+            for (const word of [MAIN_MESH_START_WORD, CLEAR_MESH_START_WORD]) {
+                const shapes = [part].flat().filter(s => ('clear' in s) === (word === CLEAR_MESH_START_WORD));
+                if (shapes.length === 0) continue;
+                const strip = concat(shapes.map(stripOf));
+                const from = add(strip);
+                /* the reader wants as many bytes again after the vertices (the game's normals) */
+                add(new Uint8Array(strip.length));
+                rv.setUint32(MESH_INFO_AT + word * 4, from, true);
+                rv.setUint32(MESH_INFO_AT + (word + 1) * 4, from + strip.length, true);
+            }
+            return record;
+        });
+        for (const record of records) add(record);
+        const count = new Uint8Array(4);
+        new DataView(count.buffer).setUint32(0, records.length, true);
+        dataOffsets.push(add(count));
     }
     const index = new Uint8Array((sections.length + 1) * SECTION_INDEX_STRIDE);
     const xv = new DataView(index.buffer);

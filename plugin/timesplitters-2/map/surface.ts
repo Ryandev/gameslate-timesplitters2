@@ -1,4 +1,4 @@
-import { pyMax, pyMin } from '../py/py-math.js';
+import { maxBy, pyMax, pyMin } from '../py/py-math.js';
 import type { Vec3 } from './pak.js';
 import type { Point } from './loops.js';
 
@@ -36,6 +36,8 @@ const PAST_EDGE_M = 0.15;
 const IN_FRONT_M = 0.3;
 /* a wall is what blocks the player at this height over the ground, not a kerb or a lintel */
 const WAIST_M = 1;
+/* what a pin hangs over, at most: a ship over its pad */
+const UNDER_PIN_M = 12;
 /* corners this close are one: the sections of a level meet to the centimetre */
 const SAME_CORNER_M = 0.02;
 /* how far a pathing node hangs over its ground, or sinks in it, at most */
@@ -117,6 +119,9 @@ function patches(ground: readonly Triangle3[]): Triangle3[][] {
     return [...out.values()];
 }
 
+const standingOn = (hitsAt: (x: number, z: number) => Hit[], nodes: readonly Vec3[]): Set<Triangle3> =>
+    new Set(nodes.flatMap(n => hitsAt(n.x, n.z).filter(h => Math.abs(n.y - h.y) <= NODE_OVER_GROUND_M).map(h => h.triangle)));
+
 /* The triangles a pathing node stands on, or that lie beside it at its height. */
 function groundByNodes(ground: readonly Triangle3[], nodes: readonly Vec3[]): Set<Triangle3> {
     const hitsAt = triangleLookup(ground);
@@ -135,18 +140,33 @@ function groundByNodes(ground: readonly Triangle3[], nodes: readonly Vec3[]): Se
     );
 }
 
+/* The first ground under each pin. */
+function groundUnder(ground: readonly Triangle3[], pins: readonly Vec3[]): Triangle3[] {
+    const hitsAt = triangleLookup(ground);
+    return pins.flatMap(p => {
+        const under = hitsAt(p.x, p.z).filter(h => h.y <= p.y && h.y >= p.y - UNDER_PIN_M);
+        return under.length === 0 ? [] : [maxBy(under, h => h.y).triangle];
+    });
+}
+
 /**
  * The ground scenery is made of: large patches with no pathing node on them or beside them, such as
- * the cliffs round a canyon. A small one stays, so a crate in a room is no hole in its floor.
+ * the cliffs round a canyon, and no pin over them. A small one stays, so a crate in a room is no hole in its floor.
  */
-export function sceneryGround(ground: readonly Triangle3[], nodes: readonly Vec3[]): Set<Triangle3> {
-    const reached = groundByNodes(ground, nodes);
+export function sceneryGround(ground: readonly Triangle3[], nodes: readonly Vec3[], pins: readonly Vec3[]): Set<Triangle3> {
+    const reached = new Set([...groundByNodes(ground, nodes), ...groundUnder(ground, pins)]);
     return new Set(
         patches(ground)
             .filter(patch => !patch.some(t => reached.has(t)))
             .filter(patch => patch.reduce((sum, t) => sum + areaOf(t), 0) > MIN_SCENERY_M2)
             .flat(),
     );
+}
+
+/** The ground of the patches a pathing node stands on: a see-through floor, never the window beside it. */
+export function walkedPatches(ground: readonly Triangle3[], nodes: readonly Vec3[]): Set<Triangle3> {
+    const stoodOn = standingOn(triangleLookup(ground), nodes);
+    return new Set(patches(ground).filter(patch => patch.some(t => stoodOn.has(t))).flat());
 }
 
 /* The stretches of a line whose middles pass a test, neighbours joined. */

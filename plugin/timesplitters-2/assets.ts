@@ -81,6 +81,12 @@ function findExe(inputs: readonly InputFile[]): PeImage | null {
     return null;
 }
 
+function theExe(inputs: readonly InputFile[]): PeImage {
+    const pe = findExe(inputs);
+    if (pe === null) throw new Error(NO_EXE_NOTE);
+    return pe;
+}
+
 /*
  * The mission's objectives with the exe's labels, each keeping the registry's difficulty rules
  * (the local list replaces the registry's for the location). A count that isn't the registry's
@@ -161,18 +167,17 @@ export function ts2Extractor(): AssetExtractor {
             if (painted) {
                 const pak = paksOf(inputs).get(painted.locationId)?.pak;
                 if (pak === undefined) throw new Error(missingNote(painted));
-                return buildDrawn(pak, painted.levelId);
+                return buildDrawn(pak, painted.levelId, readStoryPins(theExe(inputs), painted.levelId));
             }
             const mission = STORY_MISSIONS.find(m => m.locationId === id);
             if (mission === undefined) throw new Error(`no Story mission ${id}`);
-            const pe = findExe(inputs);
-            if (pe === null) throw new Error(NO_EXE_NOTE);
+            const pe = theExe(inputs);
             const objectives = labelledObjectives(pe, mission);
             const named = { name: mission.name, act: mission.act, objectives };
             const holder = paksOf(inputs).get(id);
             if (holder === undefined) return [{ kind: 'location', id, location: named }];
-            const geom = extractStoryLevelGeometry(holder.pak, mission.levelId);
             const pins = readStoryPins(pe, mission.levelId);
+            const geom = extractStoryLevelGeometry(holder.pak, mission.levelId, pins);
             const pads = readPadRecords(holder.pak.read(levelFiles(mission.levelId).pad));
             const pickups = readStoryPickups(pe, mission.levelId, pads);
             const { floorplans, map } = levelMap(mission.levelId, geom, pins, pickups);

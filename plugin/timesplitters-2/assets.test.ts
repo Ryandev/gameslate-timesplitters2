@@ -320,6 +320,19 @@ describe('ts2Extractor.buildAsset', () => {
         expect(u).toEqual([80, 920]);
     });
 
+    it('MAP-10: shades every part of a section, and a see-through floor that is walked on, but no window', () => {
+        const parts: Section = { parts: [{ xz: [0, 0, 10, 10], y: 0 }, { xz: [10, 0, 20, 10], y: 1 }] };
+        const glass: Section = [
+            { xz: [20, 0, 24, 10], y: 0 },
+            { xz: [24, 0, 34, 10], y: 2, clear: true },
+            { xz: [24, 0, 34, 10], y: 6, clear: true },
+        ];
+        const out = built([parts, glass], [[5, 0, 5], [15, 1, 5], [22, 0, 5], [30, 2, 5]]);
+        expect(groundOf(out, 'siberia-main').levels).toEqual([0, 1, 2]);
+        /* what is see-through changes no outline nor the level's size */
+        expect(groundOf(built([parts, [glass[0]!]], [[5, 0, 5], [15, 1, 5], [22, 0, 5]]), 'siberia-main').u[0]).toBe(groundOf(out, 'siberia-main').u[0]);
+    });
+
     it("MAP-03: shades ground at a floor's own height whichever floor its section is on", () => {
         /* the nave under the roof: its section, by its middle height, is on the floor above */
         const nave: Section = [{ xz: [0, 0, 10, 10], y: 2 }, { xz: [20, 0, 30, 10], y: 30 }];

@@ -4,7 +4,7 @@ import { extractLoopsFromTris } from './loops.js';
 import type { Point, Triangle2d } from './loops.js';
 import { readPadNodes, readXbrSections } from './pak.js';
 import type { P8ck, Vec3, XbrVertex } from './pak.js';
-import { sceneryGround } from './surface.js';
+import { sceneryGround, walkedPatches } from './surface.js';
 import type { Triangle3 } from './surface.js';
 
 /** One rendered section; numbers are already rounded to cm like the original's floats. */
@@ -15,7 +15,8 @@ export interface Room {
     maxY: number;
     cx: number;
     cz: number;
-    /** the section's triangles that face up, ceilings and scenery left out: what the map shades */
+    /** the section's triangles that face up, ceilings and scenery left out, and
+     * those of its see-through ones that are walked on: what the map shades */
     ground: Triangle3[];
     /** its upright triangles, each wound with its front showing */
     uprights: Triangle3[];
@@ -25,6 +26,11 @@ export interface LevelGeometry {
     bounds: readonly [number, number, number, number];
     rooms: Map<number, Room>;
     allRooms: number[];
+}
+
+/** What a pin is to a level's ground: where it stands. */
+interface Placed {
+    readonly world: readonly [number, number, number];
 }
 
 interface Envelope {
@@ -153,14 +159,15 @@ export const levelFiles = (levelId: number): { xbr: string; pad: string } => ({
     pad: `pad/data/level${levelId}.raw`,
 });
 
-/** Floor outlines per section of one Story level, read from the player's pak. */
-export function extractStoryLevelGeometry(pak: P8ck, levelId: number): LevelGeometry {
+/** Floor outlines per section of one Story level, read from the player's pak; `pins` are what stands on its map, whose ground is never scenery. */
+export function extractStoryLevelGeometry(pak: P8ck, levelId: number, pins: readonly Placed[]): LevelGeometry {
     const files = levelFiles(levelId);
     const xbr = pak.read(files.xbr);
     const nodes = readPadNodes(pak.read(files.pad));
     const env = padEnvelope(nodes);
 
     const rooms = new Map<number, Room>();
+    const clearGround = new Map<number, Triangle3[]>();
     const allRooms: number[] = [];
     const allX: number[] = [];
     const allZ: number[] = [];
@@ -173,9 +180,13 @@ export function extractStoryLevelGeometry(pak: P8ck, levelId: number): LevelGeom
         for (const lp of loops) for (const [x] of lp) allX.push(x);
         for (const lp of loops) for (const [, z] of lp) allZ.push(z);
         rooms.set(section.id, room);
+        clearGround.set(section.id, sortTriangles(section.clear, env).ground);
     }
     /* over the whole level: a patch of ground runs on through its sections */
-    const scenery = sceneryGround([...rooms.values()].flatMap(r => r.ground), nodes);
-    for (const room of rooms.values()) room.ground = room.ground.filter(t => !scenery.has(t));
+    const scenery = sceneryGround([...rooms.values()].flatMap(r => r.ground), nodes, pins.map(({ world: [x, y, z] }) => ({ x, y, z })));
+    /* a window or a light shaft is see-through too: only what a node stands on is ground */
+    const walked = walkedPatches([...clearGround.values()].flat(), nodes);
+    for (const [id, room] of rooms)
+        room.ground = [...room.ground.filter(t => !scenery.has(t)), ...(clearGround.get(id) ?? []).filter(t => walked.has(t))];
     return { bounds: [pyMin(allX), pyMax(allX), pyMin(allZ), pyMax(allZ)], rooms, allRooms };
 }

@@ -20,6 +20,8 @@ export interface StoryPin {
     from: readonly PinSource[];
     kind: 'objective' | 'exit' | 'poi';
     requiresObjective: string;
+    /** the floor it's on, where its height alone would put it on another */
+    floor?: string;
 }
 
 /** A pin with its position, read from the player's exe. */
@@ -534,6 +536,8 @@ export const STORY_PINS: ReadonlyMap<number, readonly StoryPin[]> = new Map<numb
                 label: 'The Machinist',
                 from: [{ list: 'props', index: 0 }],
                 kind: 'objective',
+                /* he stands in the pit of the arena the player fights him from */
+                floor: 'robot_factory-upper',
                 requiresObjective: 'obj_6',
             },
             {

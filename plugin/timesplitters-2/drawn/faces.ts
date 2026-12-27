@@ -1,8 +1,9 @@
+import { partEnds } from '../map/pak.js';
 import type { P8ck } from '../map/pak.js';
 
 /*
  * A level's faces as the game draws them, for the painter. A section of a level file is laid out as a
- * part of a model is (pictures/model.ts), its record ending where the section's data starts. Read
+ * part of a model is (pictures/model.ts), its parts' records ending where its data starts. Read
  * here into flat lists: model.ts makes an object a corner, too slow in the sandbox for a whole level.
  */
 export interface Surface {
@@ -45,9 +46,8 @@ export function levelSurfaces(xbr: Uint8Array): Surface[] {
     const index = view.getUint32(4, true);
     const out: Surface[] = [];
     for (let at = index + SECTION_STRIDE; at + SECTION_STRIDE <= view.byteLength; at += SECTION_STRIDE) {
-        const data = view.getUint32(at, true);
-        if (data < RECORD_BYTES || data > view.byteLength) continue;
-        for (let mesh = 0; mesh < MESHES; mesh++) meshSurfaces(view, data - RECORD_BYTES, mesh, materials, out);
+        for (const end of partEnds(view, view.getUint32(at, true)))
+            for (let mesh = 0; mesh < MESHES; mesh++) meshSurfaces(view, end - RECORD_BYTES, mesh, materials, out);
     }
     return out;
 }

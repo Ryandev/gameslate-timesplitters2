@@ -1,6 +1,7 @@
 import { evaluate } from '@gameslate/sdk';
 import type { GameState } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
+import { FLOOR_SPLITS, STORY_PINS } from '../stages.js';
 import type { PlacedPin } from '../stages.js';
 import { pickupLandmarksForFloor, pinLandmarksForFloor } from './landmarks.js';
 import type { PlacedPickup } from './pickups.js';
@@ -40,6 +41,16 @@ describe('pinLandmarksForFloor', () => {
         const state = { difficulty } as GameState;
         expect(evaluate(hiddenWhen, state)).toBe(expected);
     });
+});
+
+it('MAP-11: a pin is on the floor it names, whatever its height', () => {
+    const floors = [...bands, { slug: 'arena', yLo: 10, yHi: 90 }];
+    const boss = { ...pin('boss'), floor: 'arena' };
+    expect(pinLandmarksForFloor(proj, [boss], floors, 'arena').map(l => l.id)).toEqual(['boss']);
+    expect(pinLandmarksForFloor(proj, [boss], floors, 'main')).toEqual([]);
+    /* and every floor a Story pin names is one of its level's */
+    for (const [level, pins] of STORY_PINS)
+        for (const { floor } of pins) if (floor !== undefined) expect(FLOOR_SPLITS.get(level)?.map(f => f.slug)).toContain(floor);
 });
 
 describe('pickupLandmarksForFloor', () => {

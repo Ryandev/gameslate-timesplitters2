@@ -148,8 +148,12 @@ export interface XbrVertex extends Vec3 {
 const SECTION_INDEX_STRIDE = 176;
 const MESH_INFO_BACK_BYTES = 144;
 const MESH_INFO_WORDS = 24;
-/* Mesh-info word index of each mesh's descriptor: MainMesh, then SecondaryMesh. */
+/* Mesh-info word index of each mesh's descriptor: MainMesh, then SecondaryMesh; then the see-through one. */
 const MESH_BASES = [6, 11] as const;
+const CLEAR_MESH_BASE = 16;
+/* A section's data starts with how many parts it has; their records end where it starts, one after
+ * another, as a model's do (pictures/model.ts). Nearly every section is one part. */
+const PART_RECORD_BYTES = 156;
 const VERTEX_BYTES = 16;
 /* 0 or 1, the same along a strip. Read so, the triangles under the pathing nodes of all ten Story
  * levels face up and those over them down (measured 2026-12-23, assets.paks.test.ts). */
@@ -160,6 +164,8 @@ const VERTEX_FLAGS_OFFSET = 13;
 export interface XbrSection {
     id: number;
     meshes: XbrVertex[][];
+    /** its see-through meshes: windows and light, and a wet street or a glass floor */
+    clear: XbrVertex[][];
 }
 
 function readMeshVertices(xbr: DataView, vOff: number, nOff: number): XbrVertex[] | undefined {
@@ -180,13 +186,21 @@ function readMeshVertices(xbr: DataView, vOff: number, nOff: number): XbrVertex[
     return verts;
 }
 
-function readSectionMeshes(xbr: DataView, doff: number): XbrVertex[][] {
-    const infoOff = doff - MESH_INFO_BACK_BYTES;
+/** Where each of a section's part records ends, by where the section's data starts; none for a section with no data. */
+export function partEnds(xbr: DataView, doff: number): number[] {
+    if (doff < PART_RECORD_BYTES || doff + 4 > xbr.byteLength) return [];
+    const parts = xbr.getUint32(doff, true);
+    if (parts * PART_RECORD_BYTES > doff) throw new Error(`a section of ${parts} parts, more than fit before it`);
+    return Array.from({ length: parts }, (_, i) => doff - (parts - 1 - i) * PART_RECORD_BYTES);
+}
+
+function readPartMeshes(xbr: DataView, end: number, bases: readonly number[]): XbrVertex[][] {
+    const infoOff = end - MESH_INFO_BACK_BYTES;
     /* "<24I" mesh info is read whole, as in the original. */
     xbr.getUint32(infoOff + (MESH_INFO_WORDS - 1) * 4, true);
     const word = (i: number): number => xbr.getUint32(infoOff + i * 4, true);
     const meshes: XbrVertex[][] = [];
-    for (const base of MESH_BASES) {
+    for (const base of bases) {
         const verts = readMeshVertices(xbr, word(base + 1), word(base + 2));
         if (verts) meshes.push(verts);
     }
@@ -202,8 +216,13 @@ export function readXbrSections(bytes: Uint8Array): XbrSection[] {
     const sections: XbrSection[] = [];
     for (let s = 1; s < nSec; s++) {
         const doff = xbr.getUint32(idxOff + s * SECTION_INDEX_STRIDE, true);
-        if (doff === 0 || doff < MESH_INFO_BACK_BYTES || doff > xbr.byteLength) continue;
-        sections.push({ id: s, meshes: readSectionMeshes(xbr, doff) });
+        const ends = partEnds(xbr, doff);
+        if (ends.length === 0) continue;
+        sections.push({
+            id: s,
+            meshes: ends.flatMap(end => readPartMeshes(xbr, end, MESH_BASES)),
+            clear: ends.flatMap(end => readPartMeshes(xbr, end, [CLEAR_MESH_BASE])),
+        });
     }
     return sections;
 }
