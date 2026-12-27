@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import type { Triangle3 } from '../map/surface.js';
+import type { Spot } from '../map/reach.js';
 import type { Surface } from './faces.js';
 import { paintFloor } from './painter.js';
 import { Textures } from './textures.js';
@@ -33,9 +34,9 @@ const RED = [120, 0, 0, 255];
 const BLUE = [0, 0, 120, 255];
 const textures = () => new Textures(id => plainTexture(id === 0 ? RED : BLUE));
 const frame = { proj: { scale: 1, tx: 5, ty: 5 }, size: 1, width: 40, height: 20 };
-const paint = (list: Triangle3[], from: number, faces: Surface[]) => {
-    const { pixels, stats } = paintFloor(frame, { ground: list, from }, faces, textures());
-    return { stats, at: (x: number, y: number) => [...pixels.subarray((y * 40 + x) * 4, (y * 40 + x) * 4 + 4)] };
+const paint = (list: Triangle3[], from: number, faces: Surface[], spots: Spot[] = []) => {
+    const { pixels, stats, groundAt } = paintFloor(frame, { id: 'main', ground: list, from, to: 10, spots }, faces, textures());
+    return { stats, groundAt, at: (x: number, y: number) => [...pixels.subarray((y * 40 + x) * 4, (y * 40 + x) * 4 + 4)] };
 };
 
 it('MAP-08: paints a face where the outline has its ground, and nothing past it', () => {
@@ -54,6 +55,23 @@ it('MAP-09: cuts a roof away and lays a detail over its floor', () => {
     const rug = paint(ground(square(0, 10, 0)), 0, [face(square(0, 10, 0), 0), face(square(0, 10, 0), 1, 1)]);
     expect(rug.at(10, 10)[0]).toBe(0);
     expect(rug.at(10, 10)[2]).toBeGreaterThan(100);
+});
+
+it('MAP-09: paints the floor people walk on, not the roof or hill over it, whichever comes first', () => {
+    const [floor, roof] = [square(0, 10, 0), square(0, 10, 4)];
+    const faces = [face(floor, 0), face(roof, 1)];
+    const inside: Spot[] = [{ x: 5, y: 0, z: 5, at: 1 }];
+    for (const both of [[...floor, ...roof], [...roof, ...floor]]) {
+        const { at, groundAt } = paint(ground(both), 0, faces, inside);
+        expect(at(10, 10)[0]).toBeGreaterThan(100);
+        expect(at(10, 10)[2]).toBe(0);
+        expect(groundAt(5, 5)).toBeCloseTo(0);
+        /* a bridge: walked on over a path that is */
+        const bridge = paint(ground(both), 0, faces, [...inside, { x: 5, y: 4, z: 5, at: 5 }]);
+        expect(bridge.at(10, 10)[2]).toBeGreaterThan(100);
+        expect(bridge.groundAt(5, 5)).toBeCloseTo(4);
+    }
+    expect(paint(ground(floor), 0, faces, inside).groundAt(12, 5)).toBeNull();
 });
 
 it('MAP-09: draws ground under the floor darker, and ground no face lies on plain', () => {

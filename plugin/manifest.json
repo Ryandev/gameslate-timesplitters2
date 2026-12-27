@@ -41,7 +41,7 @@
     },
     {
       "name": "CPython",
-      "for": "math.hypot's algorithm, followed so the map geometry matches the Python builder",
+      "for": "math.hypot, whose code the map builder follows so its geometry matches the Python builder it was ported from",
       "url": "https://github.com/python/cpython"
     },
     {

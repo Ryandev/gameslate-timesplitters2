@@ -1,4 +1,4 @@
-import { maxBy, pyMax, pyMin } from '../py/py-math.js';
+import { maxBy, minBy, pyMax, pyMin } from '../py/py-math.js';
 import type { Vec3 } from './pak.js';
 import type { Point } from './loops.js';
 
@@ -38,6 +38,8 @@ const IN_FRONT_M = 0.3;
 const WAIST_M = 1;
 /* what a pin hangs over, at most: a ship over its pad */
 const UNDER_PIN_M = 12;
+/* and how far it sinks in its ground */
+const SUNK_M = 0.5;
 /* corners this close are one: the sections of a level meet to the centimetre */
 const SAME_CORNER_M = 0.02;
 /* how far a pathing node hangs over its ground, or sinks in it, at most */
@@ -147,6 +149,16 @@ function groundUnder(ground: readonly Triangle3[], pins: readonly Vec3[]): Trian
         const under = hitsAt(p.x, p.z).filter(h => h.y <= p.y && h.y >= p.y - UNDER_PIN_M);
         return under.length === 0 ? [] : [maxBy(under, h => h.y).triangle];
     });
+}
+
+/** The height of the ground a node or a pin is at: its own where there is none. */
+export function groundBelow(ground: readonly Triangle3[]): { node: (n: Vec3) => number; pin: (p: Vec3) => number } {
+    const heightsAt = groundLookup(ground);
+    const nearest = (ys: readonly number[], y: number): number => (ys.length === 0 ? y : minBy(ys, h => Math.abs(h - y)));
+    return {
+        node: n => nearest(heightsAt(n.x, n.z).filter(y => Math.abs(y - n.y) <= NODE_OVER_GROUND_M), n.y),
+        pin: p => nearest(heightsAt(p.x, p.z).filter(y => y <= p.y + SUNK_M && y >= p.y - UNDER_PIN_M), p.y),
+    };
 }
 
 /**

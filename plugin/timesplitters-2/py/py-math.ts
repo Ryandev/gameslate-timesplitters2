@@ -1,3 +1,4 @@
+/*! Derived from CPython (PSF-2.0, Copyright (c) 2001-2023 Python Software Foundation; All Rights Reserved) */
 /*
  * Python numeric helpers the geometry needs to match the original builder bit for bit.
  * CPython's math.hypot is not V8's Math.hypot: CPython 3.10+ scales to a power of two and

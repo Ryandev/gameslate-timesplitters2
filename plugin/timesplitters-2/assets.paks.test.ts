@@ -19,7 +19,8 @@ import { paintLevel } from './drawn/level.js';
 import { levelGround, levelMap } from './map/floorplan.js';
 import { extractStoryLevelGeometry, levelFiles, stripTriangles } from './map/geometry.js';
 import { isP8ck, openP8ck, readPadNodes, readPadRecords, readXbrSections } from './map/pak.js';
-import { groundLookup } from './map/surface.js';
+import type { Vec3 } from './map/pak.js';
+import { groundBelow, groundLookup } from './map/surface.js';
 import type { Triangle3 } from './map/surface.js';
 import { readStoryPickups } from './map/pickups.js';
 import { readStoryPins } from './map/pins.js';
@@ -183,12 +184,13 @@ describe.skipIf(!PAKS_DIR || !EXE)(
         }
     }, WHOLE_BUILD_TIMEOUT_MS);
 
-    it('MAP-08, MAP-10, MAP-11: paints every floor of every map, on its outline\'s ground and nowhere else, under its pins and where it is walked', () => {
+    it('MAP-08, MAP-09, MAP-10, MAP-11: paints every floor of every map, on its outline\'s ground and nowhere else, under its pins and where it is walked', () => {
         const inputs = readInputs(PAKS_DIR ?? '', EXE ?? '');
         const pe = inputs.map(openPe).find(p => p !== null);
         if (!pe) throw new Error('no exe among the inputs');
         const paks = inputs.filter(isP8ck).map(openP8ck);
         const bare: string[] = [];
+        const covered: string[] = [];
         for (const m of STORY_MISSIONS) {
             const pak = paks.find(p => p.files.has(levelFiles(m.levelId).xbr));
             if (!pak) throw new Error(`no pak holds ${m.name}`);
@@ -198,6 +200,7 @@ describe.skipIf(!PAKS_DIR || !EXE)(
             const pad = pak.read(levelFiles(m.levelId).pad);
             const { layers } = levelMap(m.levelId, geom, pins, readStoryPickups(pe, m.levelId, readPadRecords(pad))).map;
             const nodes = readPadNodes(pad);
+            const below = groundBelow([...geom.rooms.values()].flatMap(r => r.ground));
             for (const [n, { id, picture }] of paintLevel(pak, m.levelId, pins).entries()) {
                 /* MAP-11: painted ground under each pin, or within 2 m of it, and under the places the level's people walk */
                 const painted = ([x, , z]: readonly [number, number, number]) =>
@@ -210,6 +213,19 @@ describe.skipIf(!PAKS_DIR || !EXE)(
                 const { from, to } = floors[n]!;
                 const own = nodes.filter(p => p.y >= from && p.y < to);
                 expect(own.filter(p => painted([p.x, p.y, p.z])).length / own.length, `${id} walked`).toBeGreaterThan(0.95);
+
+                /* MAP-09, MAP-11: and it's the ground they stand on, or another that is walked on over it */
+                const here = geom.spots.filter(s => (s.floor === undefined ? s.at >= from && s.at < to : s.floor === id));
+                const shown = ({ x, y, z }: Vec3) => {
+                    const near = [0, 1, 2].flatMap(r => Array.from({ length: r ? 16 : 1 }, (_, i) => (i * Math.PI) / 8).map(turn => picture.groundAt(x + r * Math.cos(turn), z + r * Math.sin(turn)))).filter(g => g !== null);
+                    const walkedAt = (g: number) => here.some(s => Math.abs(s.y - g) < 1.5 && Math.hypot(s.x - x, s.z - z) <= 6);
+                    return near.length === 0 || near.some(g => Math.abs(g - y) <= 1.5) || walkedAt(near[0]!);
+                };
+                covered.push(...here.filter(s => s.y !== s.at && !shown(s)).map(s => `${id} ${s.pin ? 'pin' : 'node'}`));
+                covered.push(...landmarks.filter(lm => lm.kind !== 'calibration').flatMap(({ id: pin, world: [x, y, z] }) => {
+                    const own = below.pin({ x, y, z });
+                    return own === y || shown({ x, y: own, z }) ? [] : [`${id} ${pin}`];
+                }));
 
                 expect(picture.stats.painted / picture.stats.ground, id).toBeGreaterThan(0.99);
                 const heightsAt = groundLookup(floors[n]!.ground);
@@ -226,6 +242,7 @@ describe.skipIf(!PAKS_DIR || !EXE)(
         }
         /* it hangs over a gap the level has no ground in */
         expect(bare).toEqual(['robot_factory-core node_4']);
+        expect(covered).toEqual([]);
     }, WHOLE_BUILD_TIMEOUT_MS);
 
     it('MAP-05: the strips are wound so that the ground under the pathing nodes faces up', () => {

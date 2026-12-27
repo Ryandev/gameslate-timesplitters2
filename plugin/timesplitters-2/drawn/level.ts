@@ -14,11 +14,12 @@ const SIZE = 2;
 
 /** Each floor of a Story level painted from above, under the id of the outline it stands beside. */
 export function paintLevel(pak: P8ck, levelId: number, pins: readonly PlacedPin[]): Array<{ id: string; picture: Picture }> {
-    const { proj, floors } = levelGround(levelId, extractStoryLevelGeometry(pak, levelId, pins));
+    const geom = extractStoryLevelGeometry(pak, levelId, pins);
+    const { proj, floors } = levelGround(levelId, geom);
     const surfaces = levelSurfaces(pak.read(levelFiles(levelId).xbr));
     const textures = new Textures(id => textureFile(pak, id));
     const frame = { proj, size: SIZE, width: VIEW_W * SIZE, height: VIEW_H * SIZE };
-    return floors.map(floor => ({ id: floor.id, picture: paintFloor(frame, floor, surfaces, textures) }));
+    return floors.map(floor => ({ id: floor.id, picture: paintFloor(frame, { ...floor, spots: geom.spots }, surfaces, textures) }));
 }
 
 /** A Story level's pictures, a floor each: the app's Render, beside the Outline. */

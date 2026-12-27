@@ -1,4 +1,6 @@
 import type { Projection } from '../map/projection.js';
+import { walkedGround } from '../map/reach.js';
+import type { FloorSpan, Spot } from '../map/reach.js';
 import type { Triangle3 } from '../map/surface.js';
 import { PER_CORNER } from './faces.js';
 import type { Surface } from './faces.js';
@@ -8,7 +10,8 @@ import type { Textures } from './textures.js';
 
 /*
  * One floor of a level from straight above, in its outline's frame to the pixel, no line painted. The
- * height of the floor's ground at each pixel first, then the game's faces that lie on it. Nothing is
+ * height of the floor's ground at each pixel first, where several lie over each other the one people
+ * walk on, then the game's faces that lie on it. Nothing is
  * painted where the outline has no ground. Written for the sandbox, an interpreter: nothing is made
  * per pixel. Lengths are metres.
  */
@@ -29,17 +32,19 @@ const DEEP = 8;
 /* ground the level's file draws nothing on */
 const PLAIN = 96;
 
-export interface Floor {
+export interface Floor extends FloorSpan {
     /** all the ground its outline shows */
     readonly ground: readonly Triangle3[];
-    /** the height it starts at: what lies lower is another floor's */
-    readonly from: number;
+    /** where the level's people walk */
+    readonly spots: readonly Spot[];
 }
 
 export interface Picture {
     readonly width: number;
     readonly height: number;
     readonly pixels: Uint8Array;
+    /** the height of the ground painted at a place, null where there is none */
+    readonly groundAt: (x: number, z: number) => number | null;
     readonly stats: { ground: number; painted: number; mean: number };
 }
 
@@ -205,12 +210,18 @@ export function paintFloor({ proj, size, width, height }: Frame, floor: Floor, s
     const X = (x: number): number => (proj.scale * x + proj.tx) * size;
     const Y = (z: number): number => (proj.scale * z + proj.ty) * size;
     const box = boxOf(floor.ground, X, Y, width, height);
-    const ground = heightsOf(floor.ground, X, Y, box);
+    const walked = walkedGround(floor.ground, floor.spots, floor);
+    const ground = heightsOf(walked.pieces, walked.off, X, Y, box);
     const work: Work = { box, X, Y, ground: ground.at, depth: new Float32Array(box.w * box.h).fill(-Infinity), pixels: new Uint8Array(box.w * box.h * 4) };
     for (const order of [0, 1, 2]) for (const s of surfaces) if (s.order === order) paintSurface(work, s, textures);
     closeSeams(ground.on, box.w, work.pixels);
     const stats = finish(ground, floor.from, work.pixels);
     const pixels = new Uint8Array(width * height * 4);
     for (let y = 0; y < box.h; y++) pixels.set(work.pixels.subarray(y * box.w * 4, (y + 1) * box.w * 4), ((y + box.y0) * width + box.x0) * 4);
-    return { width, height, pixels, stats };
+    const groundAt = (x: number, z: number): number | null => {
+        const [px, py] = [Math.floor(X(x)) - box.x0, Math.floor(Y(z)) - box.y0];
+        const y = px < 0 || py < 0 || px >= box.w || py >= box.h ? NaN : (ground.at[py * box.w + px] ?? NaN);
+        return Number.isNaN(y) ? null : y;
+    };
+    return { width, height, pixels, stats, groundAt };
 }

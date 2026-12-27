@@ -24,13 +24,20 @@ What the Story maps pin, built on the player's PC from their own exe and level p
   the player's PC, in its outline's frame: the Map opens on it (Render), with Outline and Hybrid
   beside it (the core's MAP-211, MAP-212). It is painted where the outline has ground and nowhere
   else, and no line is painted into it. _(the lead's brief, 2026-12-27)_
-- **MAP-09** In the picture roofs are cut away, a detail lies over its floor, and ground under the
-  floor's own height gets darker with depth. _(the lead's brief, 2026-12-27)_
+- **MAP-09** Where several heights lie over each other, the picture shows the one people walk on: the
+  ground nearest that floor's own pathing nodes, not the roof, snow or hill over it. Where two are
+  walked on, such as a gallery over a hall, it shows the upper. A detail lies over its floor, and
+  ground under the floor's own height gets darker with depth. _(the lead's brief, 2026-12-27)_
 - **MAP-10** All the ground of a level is on its map: every part of a section that has several (Space
   Station's outer ring), and a see-through floor the level's people walk on (NeoTokyo's wet streets),
   but no window. _(the lead's brief, 2026-12-27: the player stands on painted ground on every level)_
 - **MAP-11** A pin stands on ground its floor shows: what it hangs over is never scenery (Planet X's
   Large UFO), and one in a pit is on the floor of the arena round it (the Machinist). One of Robot
-  Factory's Energy Nodes hangs over a gap with no ground. _(the lead's brief, 2026-12-27)_
+  Factory's Energy Nodes hangs over a gap with no ground. An objective's or exit's pin stands on its own
+  ground in the picture, even under a floor that is walked on. _(the lead's brief, 2026-12-27)_
+- **MAP-12** The map ends 16 m from the nearest pathing node or pin, seen from above, on every level:
+  slopes and cliffs that run on further are cut there, in the outline and the picture alike, and the
+  frame closes in on what's left. No node or pin loses its ground, and a player's note, kept by its
+  place in the level, stays on its spot. _(the lead's brief, 2026-12-27)_
 - A device that can't shade draws the flat map of before: the floor's sections over the level's
   others, dimmed.

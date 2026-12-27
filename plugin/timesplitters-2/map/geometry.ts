@@ -4,7 +4,9 @@ import { extractLoopsFromTris } from './loops.js';
 import type { Point, Triangle2d } from './loops.js';
 import { readPadNodes, readXbrSections } from './pak.js';
 import type { P8ck, Vec3, XbrVertex } from './pak.js';
-import { sceneryGround, walkedPatches } from './surface.js';
+import { groundInReach } from './reach.js';
+import type { Spot } from './reach.js';
+import { groundBelow, sceneryGround, walkedPatches } from './surface.js';
 import type { Triangle3 } from './surface.js';
 
 /** One rendered section; numbers are already rounded to cm like the original's floats. */
@@ -26,11 +28,14 @@ export interface LevelGeometry {
     bounds: readonly [number, number, number, number];
     rooms: Map<number, Room>;
     allRooms: number[];
+    /** where the level's people walk and its pins are, each at its ground's height */
+    spots: Spot[];
 }
 
 /** What a pin is to a level's ground: where it stands. */
 interface Placed {
     readonly world: readonly [number, number, number];
+    readonly floor?: string;
 }
 
 interface Envelope {
@@ -169,24 +174,29 @@ export function extractStoryLevelGeometry(pak: P8ck, levelId: number, pins: read
     const rooms = new Map<number, Room>();
     const clearGround = new Map<number, Triangle3[]>();
     const allRooms: number[] = [];
-    const allX: number[] = [];
-    const allZ: number[] = [];
     for (const section of readXbrSections(xbr)) {
         allRooms.push(section.id);
         const tris = sortTriangles(section.meshes, env);
         const loops = extractLoopsFromTris(tris.level);
         if (loops.length === 0 || tris.ys.length === 0) continue;
         const room = roomFromLoops(loops, tris);
-        for (const lp of loops) for (const [x] of lp) allX.push(x);
-        for (const lp of loops) for (const [, z] of lp) allZ.push(z);
         rooms.set(section.id, room);
         clearGround.set(section.id, sortTriangles(section.clear, env).ground);
     }
     /* over the whole level: a patch of ground runs on through its sections */
-    const scenery = sceneryGround([...rooms.values()].flatMap(r => r.ground), nodes, pins.map(({ world: [x, y, z] }) => ({ x, y, z })));
+    const pinned = pins.map(({ world: [x, y, z] }) => ({ x, y, z }));
+    const scenery = sceneryGround([...rooms.values()].flatMap(r => r.ground), nodes, pinned);
     /* a window or a light shaft is see-through too: only what a node stands on is ground */
     const walked = walkedPatches([...clearGround.values()].flat(), nodes);
     for (const [id, room] of rooms)
         room.ground = [...room.ground.filter(t => !scenery.has(t)), ...(clearGround.get(id) ?? []).filter(t => walked.has(t))];
-    return { bounds: [pyMin(allX), pyMax(allX), pyMin(allZ), pyMax(allZ)], rooms, allRooms };
+    const below = groundBelow([...rooms.values()].flatMap(r => r.ground));
+    const spots = [
+        ...nodes.map((n): Spot => ({ x: n.x, z: n.z, y: below.node(n), at: n.y })),
+        ...pins.map(({ world: [x, y, z], floor }): Spot => ({ x, z, y: below.pin({ x, y, z }), at: y, pin: true, ...(floor === undefined ? {} : { floor }) })),
+    ];
+    for (const room of rooms.values()) room.ground = groundInReach(room.ground, spots);
+    const corners = [...rooms.values()].flatMap(r => r.ground.flat());
+    const [xs, zs] = [corners.map(p => p.x), corners.map(p => p.z)];
+    return { bounds: [pyMin(xs), pyMax(xs), pyMin(zs), pyMax(zs)], rooms, allRooms, spots };
 }

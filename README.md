@@ -56,7 +56,7 @@ the game's text), item names, chips (`tools/data/`) and our hint prose (`tools/d
 `.env.local.example`), and `map/pins.exe.test.ts` reads the pins from the exe when `TS2_EXE` is;
 both skip otherwise.
 
-Code ported from another project is named in `THIRD_PARTY_NOTICES.md` (nothing yet).
+Code ported from another project is named in `THIRD_PARTY_NOTICES.md` (CPython's `math.hypot`, which the map builder follows).
 
 ## Tests against your own files
 

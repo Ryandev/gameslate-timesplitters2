@@ -59,22 +59,34 @@ export interface Corner {
     readonly z: number;
 }
 
-/** The highest of some triangles at each pixel. */
-export function heightsOf(tris: ReadonlyArray<readonly [Corner, Corner, Corner]>, X: (x: number) => number, Y: (z: number) => number, box: Box): Heights {
+/* two heights this near to being walked on are both walked on, or neither is */
+const AS_NEAR = 0.01;
+
+/** The height of some triangles at each pixel: the one with the least `off`, three a triangle, and the highest of those. */
+export function heightsOf(tris: ReadonlyArray<readonly [Corner, Corner, Corner]>, off: readonly number[], X: (x: number) => number, Y: (z: number) => number, box: Box): Heights {
     if (!tris.length) return { at: new Float32Array(0), on: new Int32Array(0) };
     const at = new Float32Array(box.w * box.h).fill(NaN);
+    const least = new Float32Array(at.length);
     const seen = new Int32Array(at.length);
-    let n = 0;
+    let [n, corner] = [0, 0];
     for (const [p, q, r] of tris) {
+        const o = off[corner] ?? 0;
+        const [oq, or] = [(off[corner + 1] ?? 0) - o, (off[corner + 2] ?? 0) - o];
+        corner += 3;
         const [py, dq, dr] = [p.y, q.y - p.y, r.y - p.y];
         rows(box, X(p.x), Y(p.z), X(q.x), Y(q.z), X(r.x), Y(r.z), (row, from, to, w1, w2, d1, d2) => {
             const end = row + to;
             for (let i = row + from; i <= end; i++, w1 += d1, w2 += d2) {
                 const y = py + dq * w1 + dr * w2;
                 const was = at[i] ?? 0;
-                if (y <= was) continue;
+                const by = o + oq * w1 + or * w2;
                 if (was !== was) seen[n++] = i;
+                else {
+                    const more = by - (least[i] ?? 0);
+                    if (more > AS_NEAR || (more >= -AS_NEAR && y <= was)) continue;
+                }
                 at[i] = y;
+                least[i] = by;
             }
         });
     }

@@ -7,6 +7,7 @@ import type { FloorSplit, PlacedPin } from '../stages.js';
 import type { LevelGeometry, Room } from './geometry.js';
 import { pickCalibrationLandmarks, pickupLandmarksForFloor, pinLandmarksForFloor } from './landmarks.js';
 import type { PlacedPickup } from './pickups.js';
+import type { FloorSpan } from './reach.js';
 import { fitProjection, formatUv, toU, toV, VIEW_H, VIEW_W } from './projection.js';
 import type { Projection } from './projection.js';
 import { groundLookup, groundOutline, wallsOnGround } from './surface.js';
@@ -133,7 +134,7 @@ function floorGround(rooms: Map<number, Room>, rIds: readonly number[], yHi: num
 }
 
 /** The ground of each of a level's floors, by the floor's id, and the frame its drawing has: what the map's pictures are painted on. */
-export function levelGround(levelId: number, geom: LevelGeometry): { proj: Projection; floors: Array<{ id: string; ground: Triangle3[]; from: number; to: number }> } {
+export function levelGround(levelId: number, geom: LevelGeometry): { proj: Projection; floors: Array<FloorSpan & { ground: Triangle3[] }> } {
     const floors = clusterRooms(getSplits(levelId), geom).map(({ split, rIds }) => ({
         id: split.slug,
         ground: floorGround(geom.rooms, rIds, split.yHi).ground,
