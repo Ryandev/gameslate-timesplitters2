@@ -34,3 +34,4 @@ to TimeSplitters 2 is here.
 | `manual.md` | Ref read like the game's manual |
 | `pictures.md` | The Inventory's and Ref's pictures |
 | `pads.md` | How to Play: which of the pad's buttons each row is for |
+| `files.md` | What the plugin asks to read on the PC |

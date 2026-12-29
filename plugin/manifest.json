@@ -15,8 +15,10 @@
           "folders": [
             "~/.local/share/Steam/steamapps/common/Homefront_The_Revolution"
           ],
-          "subfolders": [
-            "Bin64"
+          "files": [
+            "*.pak",
+            "Bin64/*.pak",
+            "Bin64/TimeSplitters2.exe"
           ]
         }
       ],
