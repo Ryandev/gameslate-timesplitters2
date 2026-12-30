@@ -1,5 +1,5 @@
 /* Binary readers for TS2 Story paks: the P8CK archive, pad/data pathing nodes, .xbr sections. */
-import { Bytes, type InputFile } from '@gameslate/sdk';
+import { Bytes, type InputFile } from '@mabelguide/sdk';
 
 const P8CK_MAGIC = 'P8CK';
 const HEADER_BYTES = 16;

@@ -1,5 +1,5 @@
-import { encodeHeights } from '@gameslate/sdk';
-import type { FloorplanDrawingOutput, FloorplanLayer, LocationMapConfig, MapLayer } from '@gameslate/sdk';
+import { encodeHeights } from '@mabelguide/sdk';
+import type { FloorplanDrawingOutput, FloorplanLayer, LocationMapConfig, MapLayer } from '@mabelguide/sdk';
 import { pyRound } from '../py/py.js';
 import { minBy } from '../py/py-math.js';
 import { FLOOR_SPLITS } from '../stages.js';

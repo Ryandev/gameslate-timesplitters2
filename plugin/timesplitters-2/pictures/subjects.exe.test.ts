@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { Bytes } from '@gameslate/sdk';
+import { Bytes } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { findLocalEnv } from '../../../tools/local-env.mjs';
 import { openPe } from '../exe.js';

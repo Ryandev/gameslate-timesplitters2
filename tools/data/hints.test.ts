@@ -1,4 +1,4 @@
-import { filterHintGraph, HintGraphSchema } from '@gameslate/sdk';
+import { filterHintGraph, HintGraphSchema } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { decodeTimeSplitters2Snapshot } from '../../plugin/timesplitters-2/decode.js';
 import { GAME_ID } from './manifest.js';

@@ -3,7 +3,7 @@
  * asset sandbox: its PE headers, its CodeView build id (the GUID the live source matches), and
  * reads of its data by virtual address.
  */
-import { Bytes, type InputFile } from '@gameslate/sdk';
+import { Bytes, type InputFile } from '@mabelguide/sdk';
 
 const DOS_HEADER_BYTES = 64;
 const PE_OFFSET_FIELD = 0x3c;

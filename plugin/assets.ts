@@ -1,4 +1,4 @@
-import type { PluginAssetsModule } from '@gameslate/sdk/plugin';
+import type { PluginAssetsModule } from '@mabelguide/sdk/plugin';
 import { ts2Extractor } from './timesplitters-2/assets.js';
 
 /* What the cog's extraction jobs build from the player's Story paks, in the core's sandbox. */

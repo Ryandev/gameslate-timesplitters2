@@ -9,8 +9,8 @@ import {
     selectMapLayer,
     signedTriangleArea2D,
     worldToMapPoint,
-} from '@gameslate/sdk';
-import type { AssetOutput, InputFile, LocalManifest, MapLayer, MapLandmark } from '@gameslate/sdk';
+} from '@mabelguide/sdk';
+import type { AssetOutput, InputFile, LocalManifest, MapLayer, MapLandmark } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { findLocalEnv } from '../../tools/local-env.mjs';
 import { ts2Extractor } from './assets.js';

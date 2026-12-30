@@ -1,4 +1,4 @@
-import type { AssetOutput } from '@gameslate/sdk';
+import type { AssetOutput } from '@mabelguide/sdk';
 import { levelGround } from '../map/floorplan.js';
 import { extractStoryLevelGeometry, levelFiles } from '../map/geometry.js';
 import type { P8ck } from '../map/pak.js';

@@ -1,4 +1,4 @@
-import type { Catalogue, CatalogueChip, CatalogueCounter, CatalogueItem } from '@gameslate/sdk';
+import type { Catalogue, CatalogueChip, CatalogueCounter, CatalogueItem } from '@mabelguide/sdk';
 
 /** A catalogue with nothing declared, for packs to spread their few sections over. */
 export const EMPTY_CATALOGUE: Catalogue = {

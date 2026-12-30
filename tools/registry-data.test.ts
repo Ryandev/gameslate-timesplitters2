@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { GameManifestSchema, getActiveObjectivesForDifficulty, HintGraphSchema } from '@gameslate/sdk';
+import { GameManifestSchema, getActiveObjectivesForDifficulty, HintGraphSchema } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { TS2_ITEM_IDS, TS2_LEVEL_IDS } from '../plugin/timesplitters-2/ids.js';
 import { STORY_MISSIONS } from '../plugin/timesplitters-2/stages.js';

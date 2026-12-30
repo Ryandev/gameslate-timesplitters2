@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { decodeHeights, GameManifestSchema, isValidAssetOutput, LocationMetaSchema, mergeLocalAssets } from '@gameslate/sdk';
-import type { AssetOutput, FloorplanDrawingOutput, InputFile } from '@gameslate/sdk';
-import { currentLocationFirst } from '@gameslate/sdk/assets-core';
+import { decodeHeights, GameManifestSchema, isValidAssetOutput, LocationMetaSchema, mergeLocalAssets } from '@mabelguide/sdk';
+import type { AssetOutput, FloorplanDrawingOutput, InputFile } from '@mabelguide/sdk';
+import { currentLocationFirst } from '@mabelguide/sdk/assets-core';
 import { describe, expect, it } from 'vitest';
 import assets from '../assets.js';
 import { NO_EXE_NOTE, NO_PAKS_NOTE, ts2Extractor } from './assets.js';

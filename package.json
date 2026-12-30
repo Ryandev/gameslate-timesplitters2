@@ -1,5 +1,5 @@
 {
-  "name": "gameslate-timesplitters2",
+  "name": "mabelguide-timesplitters2",
   "version": "0.4.15",
   "private": true,
   "type": "module",
@@ -8,9 +8,9 @@
     "typecheck": "tsc --noEmit",
     "lint:caps": "node tools/lint-caps.mjs",
     "test": "vitest run",
-    "build": "gameslate-plugin build plugin --out dist/timesplitters-2 --tested-with 2.3.0",
-    "validate": "gameslate-plugin validate dist/timesplitters-2",
-    "support": "gameslate-plugin support plugin --built dist/timesplitters-2",
+    "build": "mabel-plugin build plugin --out dist/timesplitters-2 --tested-with 2.3.0",
+    "validate": "mabel-plugin validate dist/timesplitters-2",
+    "support": "mabel-plugin support plugin --built dist/timesplitters-2",
     "check": "node tools/wait-for-quiet.mjs -- yarn run check:run",
     "check:run": "yarn typecheck && yarn lint:caps && yarn test && yarn build && yarn validate && yarn support",
     "audit:deps": "node tools/audit-deps.mjs",
@@ -20,7 +20,7 @@
     "postinstall": "git config core.hooksPath .githooks || true"
   },
   "dependencies": {
-    "@gameslate/sdk": "^0.57.0"
+    "@mabelguide/sdk": "^0.58.0"
   },
   "devDependencies": {
     "@eslint/js": "^9",

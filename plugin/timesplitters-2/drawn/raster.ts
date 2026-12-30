@@ -1,7 +1,7 @@
 /*
  * Rasters over only the pixels that count: everything the painter keeps is in the ground's own box,
  * and every pass after the rasters walks a list of the pixels that hold something. Copied from
- * gameslate-dreamcast's sonic-adventure/tools/drawn/raster.ts, as two plugin repos share no code but
+ * mabelguide-dreamcast's sonic-adventure/tools/drawn/raster.ts, as two plugin repos share no code but
  * the sdk.
  */
 

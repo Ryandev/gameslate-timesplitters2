@@ -1,10 +1,10 @@
 /*
  * A model's still picture: its triangles seen from in front and a little to one side, lit from
  * above, with nothing behind it, cut to what it draws. Drawn at a few times its size and shrunk,
- * so its edges are smooth; no game data is here. Adapted from our own gameslate-xbox360
+ * so its edges are smooth; no game data is here. Adapted from our own mabelguide-xbox360
  * (`plugin/sonic-unleashed/tools/still.ts`).
  */
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 import type { Mesh, MeshKind, Vec3, Vertex } from './model.js';
 import type { Rgba } from './texture.js';
 

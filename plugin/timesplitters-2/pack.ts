@@ -1,4 +1,4 @@
-import type { CatalogueItem, GamePack } from '@gameslate/sdk';
+import type { CatalogueItem, GamePack } from '@mabelguide/sdk';
 import { EMPTY_CATALOGUE, gadgetChips, SHOOTER_METERS } from './catalogue.js';
 import { TS2_MANUAL } from './manual.js';
 import { PIN_CATEGORIES } from './pin-categories.js';

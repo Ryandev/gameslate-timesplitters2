@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { declaresFile } from '@gameslate/sdk';
+import { declaresFile } from '@mabelguide/sdk';
 import assets from './assets.js';
 
 /*
@@ -43,7 +43,7 @@ describe('plugin manifest', () => {
         expect(manifest.version).toBe(pkg.version);
     });
 
-    /* the app offers Build only for a game with input folders: five gameslate-n64 games had
+    /* the app offers Build only for a game with input folders: five mabelguide-n64 games had
      * extractors and none, so players couldn't build their maps (2026-12-06) */
     it('gives every game the assets module builds an input to build from', () => {
         const without = [...assets.extractors.keys()].filter(

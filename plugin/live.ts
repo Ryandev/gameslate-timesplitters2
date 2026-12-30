@@ -1,4 +1,4 @@
-import type { PluginModule } from '@gameslate/sdk/plugin';
+import type { PluginModule } from '@mabelguide/sdk/plugin';
 import timeSplitters2Pack from './timesplitters-2/pack.js';
 import { timeSplitters2Plugin } from './timesplitters-2/source.js';
 

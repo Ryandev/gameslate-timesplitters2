@@ -13,7 +13,7 @@
  * the one whose label names the crystal, and 52 of the labels are the Prima guide's
  * objective lines for that mission (the rest it words differently).
  */
-import { Bytes } from '@gameslate/sdk';
+import { Bytes } from '@mabelguide/sdk';
 import type { PeImage } from './exe.js';
 import { PINS_BUILD_ID, STORY_SETUP_VA } from './map/pins.js';
 import { TS2_OFFSETS as O } from './offsets.js';

@@ -1,6 +1,6 @@
-import type { GamePlugin, GameMemory, PluginSession } from '@gameslate/sdk/plugin';
-import { seqlockSample } from '@gameslate/sdk/plugin';
-import type { EnemyActor, NpcActor, PlacedActor } from '@gameslate/sdk';
+import type { GamePlugin, GameMemory, PluginSession } from '@mabelguide/sdk/plugin';
+import { seqlockSample } from '@mabelguide/sdk/plugin';
+import type { EnemyActor, NpcActor, PlacedActor } from '@mabelguide/sdk';
 import type { RawObjectiveProgress, TimeSplitters2RawSnapshot } from './decode.js';
 import { decodeTimeSplitters2Snapshot, MODE_STORY } from './decode.js';
 import { enemyFight, type Place } from './enemy-health.js';

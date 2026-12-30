@@ -1,8 +1,8 @@
-import type { ReferenceRow } from '@gameslate/sdk';
+import type { ReferenceRow } from '@mabelguide/sdk';
 
 /*
  * The Ref manual's text (manual.ts lays it out), in our own words from a fact list built from the
- * sources the commit names; `gameslate-plugin overlap` finds no run of 6 or more words shared with
+ * sources the commit names; `mabel-plugin overlap` finds no run of 6 or more words shared with
  * them. Names of people, places, items and weapons only; no game text.
  *
  * The buttons are the PlayStation 2 pad's Classic layout, each kept where two sources name the

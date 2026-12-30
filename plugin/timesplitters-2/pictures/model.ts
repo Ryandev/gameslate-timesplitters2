@@ -13,7 +13,7 @@
  *     +0x90  each mesh's lists, one a strip: where its corners are (0 when it's drawn with the
  *            strip before), then how many (three a triangle)
  */
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 const MATERIAL_BYTES = 16;
 const NO_MATERIAL = 0xffffffff;

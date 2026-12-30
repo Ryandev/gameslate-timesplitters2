@@ -6,7 +6,7 @@ import type {
     ObjectiveProgress,
     ObjectiveStatus,
     Position3D,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { MENU_LEVEL_IDS, TS2_DIFFICULTY_IDS, TS2_ITEM_IDS, TS2_LEVEL_IDS } from './ids.js';
 import { shooterMeterCounters } from './catalogue.js';
 

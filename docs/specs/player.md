@@ -23,5 +23,5 @@ Unread is not empty: what the game didn't let us read is left out, and the app s
   by their health, two flags, a total less what's left, or a target we set) that falls short of
   its target on an objective the game marks complete is left out, the status still saying done;
   the game's own count and target are shown as held (PLAYER-04), short or not. Never the target
-  put in its place. _(review note on PLAYER-04, gameslate-timesplitters2#1, 2026-12-23: a
+  put in its place. _(review note on PLAYER-04, mabelguide-timesplitters2#1, 2026-12-23: a
   destroyed entity freed from its array could show "complete, 3/5")_

@@ -1,5 +1,5 @@
 /* Hand-made inputs for tests: a player's file from bytes, and a P8CK pak built from entries. */
-import type { InputFile } from '@gameslate/sdk';
+import type { InputFile } from '@mabelguide/sdk';
 
 export function bytesInput(name: string, bytes: Uint8Array): InputFile {
     return {

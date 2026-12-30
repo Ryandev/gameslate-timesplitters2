@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { buildPlugin } from '@gameslate/sdk/build';
-import { AssetSandbox, InputSet, loadQuickJs, readPluginManifest } from '@gameslate/sdk/host';
+import { buildPlugin } from '@mabelguide/sdk/build';
+import { AssetSandbox, InputSet, loadQuickJs, readPluginManifest } from '@mabelguide/sdk/host';
 import { expect, it } from 'vitest';
 import { farLists, makeTs2Exe } from './timesplitters-2/fixtures/exe.js';
 import { makeLevelPak } from './timesplitters-2/fixtures/level.js';
@@ -15,7 +15,7 @@ import { makeLevelPak } from './timesplitters-2/fixtures/level.js';
 const stillClock = (): number => 0;
 
 /* Building the bundle and starting the sandbox ran past vitest's 5 s default under load in
- * gameslate-n64 (2026-12-06): this test gets room for its own work. */
+ * mabelguide-n64 (2026-12-06): this test gets room for its own work. */
 const BUILD_AND_SANDBOX_TIMEOUT_MS = 30_000;
 
 /* The extractor as the core runs it: bundled, in the asset sandbox, reading a pak by range. */

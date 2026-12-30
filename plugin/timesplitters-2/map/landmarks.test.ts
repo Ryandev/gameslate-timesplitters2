@@ -1,5 +1,5 @@
-import { evaluate } from '@gameslate/sdk';
-import type { GameState } from '@gameslate/sdk';
+import { evaluate } from '@mabelguide/sdk';
+import type { GameState } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { FLOOR_SPLITS, STORY_PINS } from '../stages.js';
 import type { PlacedPin } from '../stages.js';

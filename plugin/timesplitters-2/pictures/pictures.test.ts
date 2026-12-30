@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { isValidAssetOutput } from '@gameslate/sdk';
-import type { InputFile } from '@gameslate/sdk';
+import { isValidAssetOutput } from '@mabelguide/sdk';
+import type { InputFile } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { ts2Extractor } from '../assets.js';
 import { farLists, makeTs2Exe } from '../fixtures/exe.js';

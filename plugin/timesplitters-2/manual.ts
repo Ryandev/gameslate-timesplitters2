@@ -1,4 +1,4 @@
-import type { ReferenceEntry, ReferenceSection } from '@gameslate/sdk';
+import type { ReferenceEntry, ReferenceSection } from '@mabelguide/sdk';
 import { TS2_BACKSTORY, TS2_HOW_TO_PLAY, TS2_PEOPLE, type Ts2ManualEntry } from './manual-text.js';
 
 /*

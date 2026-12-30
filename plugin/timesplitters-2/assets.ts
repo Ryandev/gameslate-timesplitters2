@@ -1,5 +1,5 @@
-import type { AssetList, AssetOutput, InputFile, ObjectiveMeta } from '@gameslate/sdk';
-import type { AssetExtractor } from '@gameslate/sdk/plugin';
+import type { AssetList, AssetOutput, InputFile, ObjectiveMeta } from '@mabelguide/sdk';
+import type { AssetExtractor } from '@mabelguide/sdk/plugin';
 import { buildDrawn } from './drawn/level.js';
 import { openPe } from './exe.js';
 import type { PeImage } from './exe.js';

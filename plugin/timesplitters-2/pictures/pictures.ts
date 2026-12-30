@@ -3,7 +3,7 @@
  * paks (subjects.ts) and never committed. Each is named by the id the app looks it up by: an
  * item's, or a Ref entry's `icon`.
  */
-import type { AssetOutput } from '@gameslate/sdk';
+import type { AssetOutput } from '@mabelguide/sdk';
 import type { P8ck } from '../map/pak.js';
 import { readModel } from './model.js';
 import { drawStill } from './still.js';

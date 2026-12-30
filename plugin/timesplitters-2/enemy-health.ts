@@ -1,4 +1,4 @@
-import type { EnemyActor } from '@gameslate/sdk';
+import type { EnemyActor } from '@mabelguide/sdk';
 import { MODE_STORY } from './decode.js';
 
 /*

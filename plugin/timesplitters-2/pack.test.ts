@@ -1,4 +1,4 @@
-import { variantShuffling } from '@gameslate/sdk';
+import { variantShuffling } from '@mabelguide/sdk';
 import { TS2_ITEM_IDS } from './ids.js';
 import {
     decodeTimeSplitters2Snapshot,

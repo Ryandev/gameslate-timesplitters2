@@ -1,4 +1,4 @@
-import type { Condition, MapLandmark } from '@gameslate/sdk';
+import type { Condition, MapLandmark } from '@mabelguide/sdk';
 import { num, pyRound } from '../py/py.js';
 import { maxBy, minBy } from '../py/py-math.js';
 import type { PlacedPin } from '../stages.js';

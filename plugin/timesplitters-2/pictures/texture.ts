@@ -3,7 +3,7 @@
  * height, how many smaller copies follow, its format), then the picture and its smaller copies.
  * Written from the formats' published descriptions; no game data is here.
  */
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 export interface Rgba {
     readonly width: number;

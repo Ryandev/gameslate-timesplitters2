@@ -1,4 +1,4 @@
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /*
  * A texture (`textures/<n>.xbt`, the layout in pictures/texture.ts) read only in the smaller size it's
