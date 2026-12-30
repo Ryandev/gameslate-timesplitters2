@@ -2,12 +2,12 @@
 
 This repository is a GameSlate plugin: it teaches GameSlate (a second-screen companion for PC
 and emulated games) to read one or more games' live state, and builds their maps and icons from
-the player's own files. It is MIT and public, and players install its releases by URL, so every
+the player's own files. It is public, under the licence in its `LICENSE`, and players install its releases by URL, so every
 commit is published and every release runs on someone's gaming PC.
 
 - **How-to**: `.claude/skills/build-gameslate-plugin/SKILL.md` (read "Before every release" at
   its top) and `.claude/skills/verify-gameslate-plugin/SKILL.md`.
-- **Rules**: `.claude/rules/` (data licensing, memory offsets, fail loud, testing, TypeScript).
+- **Rules**: `.claude/rules/` (data licensing, memory offsets, fail loud, testing, TypeScript, release notes).
   They are the core's rules, word for word; where one names a core file, the core repo has it.
 - **Review**: `.claude/commands/review.md` runs the lenses in `.claude/agents/review-*.md`.
   Without slash commands, read those files and apply each lens yourself.
